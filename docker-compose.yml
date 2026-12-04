@@ -1,0 +1,55 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-moodhabit}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-moodhabit}
+      POSTGRES_DB: ${POSTGRES_DB:-moodhabit}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Runs once, on first start with an empty volume (schema, then demo data)
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-moodhabit} -d ${POSTGRES_DB:-moodhabit}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  ml:
+    build:
+      context: ./ml
+      args:
+        # 1 = bake the Hugging Face models into the image (slower build, instant start)
+        PRELOAD_MODELS: ${PRELOAD_MODELS:-1}
+    restart: unless-stopped
+    environment:
+      # 0 = VADER only (tiny + fast, good for CI or a weak laptop)
+      USE_TRANSFORMERS: ${USE_TRANSFORMERS:-1}
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  web:
+    build: ./web
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-moodhabit}:${POSTGRES_PASSWORD:-moodhabit}@db:5432/${POSTGRES_DB:-moodhabit}
+      ML_URL: http://ml:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+      ml:
+        condition: service_healthy
+
+volumes:
+  pgdata:

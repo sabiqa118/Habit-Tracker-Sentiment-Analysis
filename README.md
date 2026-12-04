@@ -1,1 +1,152 @@
-# Habit-Tracker-Sentiment-Analysis
+# MoodHabit
+
+**A habit journal that learns which habits actually improve your mood.**
+
+Check off your habits, write a few lines about your day, and MoodHabit runs NLP
+models on each entry (sentiment + emotion). Over time it compares your mood on
+days you did a habit with days you didn't, and tells you what's working.
+
+> Screenshot / GIF goes here (week 6)  ·  Live demo: _coming in week 5_
+
+## How it works
+
+```mermaid
+flowchart LR
+    U[Browser] --> W["Next.js app<br/>UI + API routes"]
+    W -->|SQL| D[("Postgres<br/>local / Supabase")]
+    W -->|POST /analyze| M["FastAPI ML service"]
+    M --> R["RoBERTa<br/>sentiment"]
+    M --> E["DistilRoBERTa<br/>emotions"]
+    M --> V["VADER<br/>baseline"]
+    M --> S["Safety check"]
+```
+
+1. You save a journal entry. The Next.js API route sends the text to the ML service.
+2. The ML service returns a sentiment score (−1 to +1), emotion probabilities,
+   a VADER baseline score, and a `needs_support` flag.
+3. The entry and its scores are stored in Postgres. If the ML service is down,
+   the entry is still saved and simply marked as not analyzed.
+4. `/api/insights` averages mood per day and compares days with and without each
+   habit. A habit only shows up once it has at least 3 days on each side.
+
+**Safety:** if an entry looks like it describes a crisis, the app doesn't respond
+with an upbeat AI message. It shows a calm card with helpline resources instead.
+The check is deliberately simple and high-recall (`ml/app/safety.py`).
+
+## Repo structure
+
+```
+moodhabit/
+├── docker-compose.yml          # db + ml + web, one command
+├── .env.example                # optional overrides; Supabase/Spaces URLs for prod
+├── .github/workflows/ci.yml    # pytest, eval, typecheck, build, schema load
+│
+├── web/                        # Next.js 15 (App Router, TypeScript)
+│   ├── app/
+│   │   ├── page.tsx            # dashboard page
+│   │   ├── layout.tsx
+│   │   ├── globals.css
+│   │   └── api/
+│   │       ├── entries/route.ts            # GET recent, POST new (calls ML service)
+│   │       ├── habits/route.ts             # GET with streaks, POST new habit
+│   │       ├── habits/[id]/toggle/route.ts # check/uncheck today
+│   │       └── insights/route.ts           # habit vs mood comparison + 30-day trend
+│   ├── components/Dashboard.tsx  # habits, journal, insights, mood chart, support card
+│   ├── lib/
+│   │   ├── db.ts               # postgres.js client (works with Supabase pooler too)
+│   │   ├── ml.ts               # typed client for the ML service, fails soft
+│   │   └── types.ts
+│   └── Dockerfile              # standalone Next.js build
+│
+├── ml/                         # FastAPI + Hugging Face Transformers
+│   ├── app/
+│   │   ├── main.py             # /health, /analyze
+│   │   ├── models.py           # RoBERTa sentiment, DistilRoBERTa emotions, VADER fallback
+│   │   └── safety.py           # crisis keyword check
+│   ├── eval/
+│   │   ├── evaluate.py         # accuracy + macro-F1, baseline vs transformer
+│   │   └── journal_labeled.csv # hand-labeled journal entries
+│   ├── tests/test_api.py
+│   ├── scripts/download_models.py  # bakes models into the Docker image
+│   ├── requirements.txt        # prod (incl. torch, CPU build in Docker)
+│   ├── requirements-dev.txt    # tests/CI (no torch)
+│   └── Dockerfile
+│
+├── db/init/
+│   ├── 001_schema.sql          # habits, habit_logs, journal_entries
+│   └── 002_seed.sql            # 30 days of demo data with a built-in pattern
+│
+└── docs/PLAN.md                # 6-week build plan
+```
+
+## Run it
+
+**Everything in Docker** (first build downloads the models, ~1 GB, a few minutes):
+
+```bash
+docker compose up --build
+# web  → http://localhost:3000
+# ml   → http://localhost:8000/docs  (interactive API docs)
+```
+
+On a slow laptop or connection, skip the transformers and use the VADER baseline:
+
+```bash
+USE_TRANSFORMERS=0 PRELOAD_MODELS=0 docker compose up --build
+```
+
+**Local dev without Docker for the apps** (Postgres still from compose):
+
+```bash
+docker compose up db -d
+
+cd ml && python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt            # or requirements-dev.txt + USE_TRANSFORMERS=0
+uvicorn app.main:app --reload --port 8000
+
+cd web && npm install && npm run dev       # defaults point at localhost:5432 and :8000
+```
+
+The seed data is built so that **Workout** and **Sleep 8h** improve mood and
+**Read 20 min** doesn't. The insights panel should show the first two with a
+clear positive difference and Reading near zero. That's a quick sanity check
+that the pipeline works.
+
+## Tests and evaluation
+
+```bash
+cd ml && USE_TRANSFORMERS=0 pytest -q
+cd ml && python eval/evaluate.py          # add USE_TRANSFORMERS=0 for baseline only
+cd web && npm run typecheck
+```
+
+Sentiment on hand-labeled journal entries (`ml/eval/journal_labeled.csv`, 22 rows; growing to ~150 in week 2):
+
+| System                       | Accuracy | Macro-F1 |
+|------------------------------|---------:|---------:|
+| VADER (rule-based baseline)  |    0.727 |    0.707 |
+| RoBERTa (`cardiffnlp/twitter-roberta-base-sentiment-latest`) | _TBD_ | _TBD_ |
+
+## API
+
+| Method | Route                       | What it does |
+|--------|-----------------------------|--------------|
+| GET    | `/api/habits`               | Habits with `done_today` and current streak |
+| POST   | `/api/habits`               | `{ name }` → new habit |
+| POST   | `/api/habits/:id/toggle`    | Check or uncheck today |
+| GET    | `/api/entries`              | Last 20 entries with scores |
+| POST   | `/api/entries`              | `{ body }` → saves and analyzes |
+| GET    | `/api/insights`             | Per-habit mood difference + 30-day trend |
+| POST   | ML `:8000/analyze`          | `{ text }` → sentiment, emotions, baseline, `needs_support` |
+
+## Tech
+
+Next.js 15 · React 19 · TypeScript · PostgreSQL / Supabase · FastAPI · Hugging Face
+Transformers (RoBERTa, DistilRoBERTa) · VADER · Docker · GitHub Actions
+
+## Limitations
+
+- Insights are correlations in one person's data, not cause and effect. The UI says so.
+- Single demo user until auth lands (week 4 in [docs/PLAN.md](docs/PLAN.md)).
+- The safety check is keyword-based. It errs on the side of showing resources and is not a
+  substitute for professional help.

@@ -1,0 +1,28 @@
+export type Analysis = {
+  sentiment: { label: "negative" | "neutral" | "positive"; score: number };
+  emotions: Record<string, number>;
+  top_emotion: string | null;
+  needs_support: boolean;
+  baseline_score: number;
+  model_version: string;
+};
+
+const ML_URL = process.env.ML_URL ?? "http://localhost:8000";
+
+/** Returns null if the ML service is down, so the entry is still saved. */
+export async function analyze(text: string): Promise<Analysis | null> {
+  try {
+    const res = await fetch(`${ML_URL}/analyze`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+      signal: AbortSignal.timeout(30_000),
+      cache: "no-store",
+    });
+    if (!res.ok) throw new Error(`ML service returned ${res.status}`);
+    return (await res.json()) as Analysis;
+  } catch (err) {
+    console.error("analyze failed:", err);
+    return null;
+  }
+}
