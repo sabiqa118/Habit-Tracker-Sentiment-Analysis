@@ -21,4 +21,10 @@ export type Insight = {
   n_without: number;
 };
 
-export type MoodPoint = { day: string; score: number };
+export type DayMood = { day: string; score: number | null };
+
+export type InsightsResponse = {
+  insights: Insight[];
+  days: DayMood[];
+  logs: Record<string, string[]>;
+};

@@ -51,7 +51,7 @@ moodhabit/
 │   │       ├── habits/route.ts             # GET with streaks, POST new habit
 │   │       ├── habits/[id]/toggle/route.ts # check/uncheck today
 │   │       └── insights/route.ts           # habit vs mood comparison + 30-day trend
-│   ├── components/Dashboard.tsx  # habits, journal, insights, mood chart, support card
+│   ├── components/Dashboard.tsx  # journal, habits, 30-day ledger, entries, support card
 │   ├── lib/
 │   │   ├── db.ts               # postgres.js client (works with Supabase pooler too)
 │   │   ├── ml.ts               # typed client for the ML service, fails soft

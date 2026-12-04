@@ -32,12 +32,24 @@ export async function GET() {
     .map((r) => ({ ...r, diff: r.with_habit - r.without_habit }))
     .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
 
-  const trend = await sql`
-    select day::text, round(avg(sentiment_score)::numeric, 3)::float as score
-    from journal_entries
-    where user_id = ${DEMO_USER} and sentiment_score is not null and day >= current_date - 30
-    group by day order by day
+  // Fixed 30-day window ending today. Days without an analyzed entry have score null,
+  // so the ledger columns line up with the habit rows.
+  const days = await sql`
+    select d::date::text as day, round(avg(e.sentiment_score)::numeric, 3)::float as score
+    from generate_series(current_date - 29, current_date, interval '1 day') d
+    left join journal_entries e
+      on e.day = d::date and e.user_id = ${DEMO_USER} and e.sentiment_score is not null
+    group by d order by d
   `;
 
-  return NextResponse.json({ insights: result, trend });
+  const logRows = await sql`
+    select l.habit_id, array_agg(l.day::text order by l.day) as days
+    from habit_logs l
+    join habits h on h.id = l.habit_id
+    where h.user_id = ${DEMO_USER} and l.day >= current_date - 29
+    group by l.habit_id
+  `;
+  const logs: Record<string, string[]> = Object.fromEntries(logRows.map((r) => [r.habit_id, r.days]));
+
+  return NextResponse.json({ insights: result, days, logs });
 }
