@@ -43,3 +43,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Schema and seed load cleanly
         run: for f in db/init/*.sql; do psql -h localhost -U moodhabit -d moodhabit -v ON_ERROR_STOP=1 -q -f "$f"; done
+      - name: Supabase security policies isolate users
+        run: |
+          for f in db/supabase/test/auth_stub.sql db/supabase/001_auth.sql db/supabase/test/rls_test.sql; do
+            psql -h localhost -U moodhabit -d moodhabit -v ON_ERROR_STOP=1 -q -f "$f"
+          done

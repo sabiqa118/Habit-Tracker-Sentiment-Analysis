@@ -27,7 +27,10 @@ function shortDate(day: string) {
   return parseDay(day).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 }
 
-export default function Dashboard() {
+export type ViewerInfo = { mode: "local" | "user" | "demo"; email: string | null; canWrite: boolean };
+
+export default function Dashboard({ viewer }: { viewer: ViewerInfo }) {
+  const readOnly = !viewer.canWrite;
   const [habits, setHabits] = useState<Habit[]>([]);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [insights, setInsights] = useState<Insight[]>([]);
@@ -47,8 +50,13 @@ export default function Dashboard() {
 
   const load = useCallback(async () => {
     try {
+      const probe = await fetch("/api/habits");
+      if (probe.status === 401) {
+        window.location.href = "/login";
+        return;
+      }
       const [h, e, i] = await Promise.all([
-        fetch("/api/habits").then((r) => r.json()),
+        probe.json(),
         fetch("/api/entries").then((r) => r.json()),
         fetch("/api/insights").then((r) => r.json() as Promise<InsightsResponse>),
       ]);
@@ -125,19 +133,36 @@ export default function Dashboard() {
     <>
       <header className="masthead">
         <span className="wordmark">MoodHabit</span>
-        <span className="date">{today}</span>
+        <div className="account">
+          <span className="date">{today}</span>
+          {viewer.mode !== "local" && (
+            <form action="/auth/signout" method="post">
+              <button type="submit" className="linkish" title={viewer.email ?? undefined}>
+                {viewer.mode === "demo" ? "Leave demo" : "Sign out"}
+              </button>
+            </form>
+          )}
+        </div>
       </header>
+
+      {viewer.mode === "demo" && (
+        <div className="demo-banner">
+          <p>You&apos;re looking at sample data. Sign in to keep a journal of your own.</p>
+          <a href="/login" className="primary button-link">Sign in</a>
+        </div>
+      )}
 
       {error && <p className="banner error" role="alert">{error}</p>}
 
       <section className="today">
         <form className="journal" onSubmit={saveEntry}>
+          <fieldset className="plain" disabled={readOnly}>
           <label htmlFor="entry" className="prompt">How did today go?</label>
           <textarea
             id="entry"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder="A few honest lines is enough."
+            placeholder={readOnly ? "Writing is turned off in the demo." : "A few honest lines is enough."}
             rows={6}
             maxLength={5000}
           />
@@ -147,6 +172,7 @@ export default function Dashboard() {
               {saving ? "Saving…" : "Save entry"}
             </button>
           </div>
+          </fieldset>
           <p className="notice" aria-live="polite">{notice}</p>
 
           {showSupport && (
@@ -176,7 +202,7 @@ export default function Dashboard() {
             {habits.map((h) => (
               <li key={h.id}>
                 <label className="habit">
-                  <input type="checkbox" checked={h.done_today} onChange={() => toggle(h.id)} />
+                  <input type="checkbox" checked={h.done_today} onChange={() => toggle(h.id)} disabled={readOnly} />
                   <span className="habit-name">{h.name}</span>
                   <span className="habit-streak">
                     {h.streak > 1 ? `${h.streak} days running` : h.streak === 1 ? "1 day" : ""}
@@ -185,7 +211,7 @@ export default function Dashboard() {
               </li>
             ))}
           </ul>
-          <form onSubmit={addHabit} className="add-habit">
+          {!readOnly && <form onSubmit={addHabit} className="add-habit">
             <label htmlFor="new-habit" className="visually-hidden">New habit</label>
             <input
               id="new-habit"
@@ -195,7 +221,7 @@ export default function Dashboard() {
               maxLength={80}
             />
             <button type="submit" className="quiet" disabled={!newHabit.trim()}>Add</button>
-          </form>
+          </form>}
         </aside>
       </section>
 

@@ -3,9 +3,9 @@
 Each week ends with something you can show. If a week slips, cut its stretch
 items, not the "done when" line.
 
-**Status:** weeks 1–3 done. The app runs end to end, the eval shows RoBERTa at 0.79
-vs VADER at 0.61 on 120 labeled entries, and insights carry Bonferroni-corrected
-bootstrap ranges. Next: week 4 (auth).
+**Status:** weeks 1–3 done; week 4 code done (magic-link sign-in, per-user data,
+read-only demo, RLS with a CI isolation test), waiting on the Supabase project setup in
+docs/SUPABASE.md. Next: week 5 (deploy).
 
 ---
 
@@ -92,6 +92,9 @@ data still surfaces Workout and Sleep but not Reading.
       a "re-analyze pending entries" endpoint or job for rows where `sentiment_label is null`
 - [ ] Protect the ML endpoint with a shared secret header so randoms can't use your Space
 - [ ] Basic rate limit on `POST /api/entries`
+- [ ] Custom SMTP (e.g. Brevo or Resend free tier) so sign-in emails reach anyone, not just your Supabase team
+- [ ] Keep the demo fresh: a small SQL function that shifts the demo account's dates so the 30-day view never empties
+- [ ] Add the live URL to Supabase Auth's Site URL and Redirect URLs, and set `SITE_URL` on Vercel
 
 **Done when:** you can sign up on the live site from your phone and see your entry get analyzed.
 

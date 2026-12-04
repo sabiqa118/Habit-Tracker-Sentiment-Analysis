@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { sql, DEMO_USER } from "@/lib/db";
+import { authorize } from "@/lib/auth";
+import { sql } from "@/lib/db";
 import { computeInsights, type StatsDay } from "@/lib/ml";
 import type { Comparison, Insight } from "@/lib/types";
 
@@ -8,11 +9,15 @@ export const dynamic = "force-dynamic";
 const MIN_DAYS_EACH_SIDE = 3; // same as MIN_DAYS in ml/app/insights.py
 
 export async function GET() {
+  const auth = await authorize({ write: false });
+  if ("error" in auth) return auth.error;
+  const uid = auth.viewer.userId;
+
   // Whole history for the statistics: more days, tighter ranges.
   const daily = await sql`
     select day::text, avg(sentiment_score)::float as score
     from journal_entries
-    where user_id = ${DEMO_USER} and sentiment_score is not null
+    where user_id = ${uid} and sentiment_score is not null
     group by day order by day
   `;
 
@@ -20,7 +25,7 @@ export async function GET() {
     select e.day::text as day, x.key as emotion, avg(x.value::float)::float as p
     from journal_entries e
     cross join lateral jsonb_each_text(e.emotions) x
-    where e.user_id = ${DEMO_USER} and e.emotions is not null
+    where e.user_id = ${uid} and e.emotions is not null
     group by e.day, x.key
   `;
   const emotionsByDay = new Map<string, Record<string, number>>();
@@ -34,7 +39,7 @@ export async function GET() {
     select h.id, h.name, coalesce(array_agg(l.day::text order by l.day) filter (where l.day is not null), '{}') as logged
     from habits h
     left join habit_logs l on l.habit_id = h.id
-    where h.user_id = ${DEMO_USER}
+    where h.user_id = ${uid}
     group by h.id, h.name
   `;
 
@@ -72,7 +77,7 @@ export async function GET() {
     select d::date::text as day, round(avg(e.sentiment_score)::numeric, 3)::float as score
     from generate_series(current_date - 29, current_date, interval '1 day') d
     left join journal_entries e
-      on e.day = d::date and e.user_id = ${DEMO_USER} and e.sentiment_score is not null
+      on e.day = d::date and e.user_id = ${uid} and e.sentiment_score is not null
     group by d order by d
   `;
   const windowStart = days[0]?.day ?? "";

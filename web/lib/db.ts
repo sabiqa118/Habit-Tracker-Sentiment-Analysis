@@ -12,6 +12,3 @@ export const sql =
   });
 
 if (process.env.NODE_ENV !== "production") globalForDb.sql = sql;
-
-// Until auth lands (docs/PLAN.md, week 4) everything belongs to the demo user.
-export const DEMO_USER = "00000000-0000-0000-0000-000000000001";

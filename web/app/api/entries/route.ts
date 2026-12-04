@@ -1,14 +1,18 @@
 import { NextResponse } from "next/server";
-import { sql, DEMO_USER } from "@/lib/db";
+import { authorize } from "@/lib/auth";
+import { sql } from "@/lib/db";
 import { analyze } from "@/lib/ml";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  const auth = await authorize({ write: false });
+  if ("error" in auth) return auth.error;
+
   const entries = await sql`
     select id, day::text, body, sentiment_label, sentiment_score, top_emotion, needs_support, created_at
     from journal_entries
-    where user_id = ${DEMO_USER}
+    where user_id = ${auth.viewer.userId}
     order by day desc, created_at desc
     limit 20
   `;
@@ -16,6 +20,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const auth = await authorize({ write: true });
+  if ("error" in auth) return auth.error;
+
   const { body } = await req.json().catch(() => ({}));
   const text = typeof body === "string" ? body.trim() : "";
   if (!text || text.length > 5000) {
@@ -28,7 +35,7 @@ export async function POST(req: Request) {
     insert into journal_entries
       (user_id, body, sentiment_label, sentiment_score, emotions, top_emotion, needs_support, model_version)
     values (
-      ${DEMO_USER}, ${text},
+      ${auth.viewer.userId}, ${text},
       ${a?.sentiment.label ?? null}, ${a?.sentiment.score ?? null},
       ${a ? sql.json(a.emotions) : null}, ${a?.top_emotion ?? null},
       ${a?.needs_support ?? false}, ${a?.model_version ?? null}

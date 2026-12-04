@@ -38,6 +38,14 @@ alarm stays around 5%. In the demo data this matters: without the correction, Sl
 showed a "next-day effect" that was pure chance. If the ML service is down, the app
 falls back to plain averages and says that ranges are unavailable.
 
+**Accounts:** sign-in is a magic link via Supabase Auth, and every API route only reads
+and writes the signed-in user's rows. Because Supabase's public key ships to every browser
+and Supabase exposes tables through a REST API, the database also enforces Row Level
+Security, so even a direct API call can only reach your own data. A CI test proves two users
+can't see or change each other's data. Visitors can browse a read-only demo account without
+signing up. Without Supabase settings the app runs in local mode with no sign-in
+([docs/SUPABASE.md](docs/SUPABASE.md)).
+
 **Safety:** if an entry looks like it describes a crisis, the app doesn't respond
 with an upbeat AI message. It shows a calm card with helpline resources instead.
 The check is deliberately simple and high-recall (`ml/app/safety.py`).
@@ -52,7 +60,9 @@ moodhabit/
 │
 ├── web/                        # Next.js 15 (App Router, TypeScript)
 │   ├── app/
-│   │   ├── page.tsx            # dashboard page
+│   │   ├── page.tsx            # dashboard (redirects to /login when signed out)
+│   │   ├── login/page.tsx      # magic-link sign-in + "Try the demo"
+│   │   ├── auth/               # login, callback, demo, signout route handlers
 │   │   ├── layout.tsx
 │   │   ├── globals.css
 │   │   └── api/
@@ -61,7 +71,10 @@ moodhabit/
 │   │       ├── habits/[id]/toggle/route.ts # check/uncheck today
 │   │       └── insights/route.ts           # habit vs mood comparison + 30-day trend
 │   ├── components/Dashboard.tsx  # journal, habits, 30-day ledger, entries, support card
+│   ├── middleware.ts           # refreshes the Supabase session on each request
 │   ├── lib/
+│   │   ├── auth.ts             # who is asking: signed-in user, read-only demo, or local mode
+│   │   ├── supabase.ts         # server-side Supabase client
 │   │   ├── db.ts               # postgres.js client (works with Supabase pooler too)
 │   │   ├── ml.ts               # typed client for the ML service, fails soft
 │   │   └── types.ts
@@ -82,11 +95,17 @@ moodhabit/
 │   ├── requirements-dev.txt    # tests/CI (no torch)
 │   └── Dockerfile
 │
-├── db/init/
-│   ├── 001_schema.sql          # habits, habit_logs, journal_entries
-│   └── 002_seed.sql            # 30 days of demo data with a built-in pattern
+├── db/
+│   ├── init/
+│   │   ├── 001_schema.sql      # habits, habit_logs, journal_entries
+│   │   └── 002_seed.sql        # 30 days of demo data with a built-in pattern
+│   └── supabase/
+│       ├── 001_auth.sql        # Row Level Security + account-deletion cleanup
+│       └── test/               # auth stub + isolation test run in CI
 │
-└── docs/PLAN.md                # 6-week build plan
+└── docs/
+    ├── PLAN.md                 # 6-week build plan
+    └── SUPABASE.md             # setting up sign-in and the hosted database
 ```
 
 ## Run it
@@ -190,6 +209,7 @@ Transformers (RoBERTa, DistilRoBERTa) · VADER · Docker · GitHub Actions
 ## Limitations
 
 - Insights are correlations in one person's data, not cause and effect. The UI says so.
-- Single demo user until auth lands (week 4 in [docs/PLAN.md](docs/PLAN.md)).
+- Built-in Supabase email only reaches your own team, about 2 emails an hour. Real users need custom SMTP (week 5).
+- The demo account's sample data is dated from the day it was loaded, so it ages out of the 30-day view (refresh planned for week 5).
 - The safety check is keyword-based. It errs on the side of showing resources and is not a
   substitute for professional help.

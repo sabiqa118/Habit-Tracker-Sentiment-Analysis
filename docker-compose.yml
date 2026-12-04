@@ -41,8 +41,13 @@ services:
     build: ./web
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-moodhabit}:${POSTGRES_PASSWORD:-moodhabit}@db:5432/${POSTGRES_DB:-moodhabit}
+      # Local Postgres by default; set DATABASE_URL in .env to use Supabase's database instead
+      DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-moodhabit}:${POSTGRES_PASSWORD:-moodhabit}@db:5432/${POSTGRES_DB:-moodhabit}}
       ML_URL: http://ml:8000
+      # Leave empty for local mode (no sign-in). See docs/SUPABASE.md
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:-}
+      SITE_URL: ${SITE_URL:-}
     ports:
       - "3000:3000"
     depends_on:
