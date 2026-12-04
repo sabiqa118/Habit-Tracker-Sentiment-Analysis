@@ -120,12 +120,44 @@ cd ml && python eval/evaluate.py          # add USE_TRANSFORMERS=0 for baseline 
 cd web && npm run typecheck
 ```
 
-Sentiment on hand-labeled journal entries (`ml/eval/journal_labeled.csv`, 22 rows; growing to ~150 in week 2):
+### Does the transformer actually help?
 
-| System                       | Accuracy | Macro-F1 |
-|------------------------------|---------:|---------:|
-| VADER (rule-based baseline)  |    0.727 |    0.707 |
-| RoBERTa (`cardiffnlp/twitter-roberta-base-sentiment-latest`) | _TBD_ | _TBD_ |
+I hand-labeled 120 short journal entries (negative, neutral, positive) and tagged each
+with the kind of language it uses. Then I ran both models on the same set
+(`ml/eval/evaluate.py`, full output in [`ml/eval/RESULTS.md`](ml/eval/RESULTS.md)).
+
+| System | Accuracy | Macro-F1 |
+|---|---:|---:|
+| VADER (rule-based baseline) | 0.608 | 0.605 |
+| RoBERTa (`cardiffnlp/twitter-roberta-base-sentiment-latest`) | **0.792** | **0.787** |
+
+The overall number hides where the gap really is:
+
+| Kind of entry | Example | Entries | VADER | RoBERTa |
+|---|---|---:|---:|---:|
+| Plain | "Failed the quiz I studied for." | 57 | 0.77 | 0.89 |
+| Negation | "Not a single panic moment today." | 23 | 0.57 | 0.83 |
+| Understated | "Today was a bit much." | 15 | 0.40 | 0.73 |
+| Mixed | "Passed the exam but I'm too drained to care." | 17 | 0.59 | 0.76 |
+| Sarcasm | "Fantastic, my laptop died right before saving." | 8 | 0.00 | 0.12 |
+
+**What I learned**
+
+- **VADER reads words, RoBERTa reads sentences.** VADER scores "Got the internship offer!!"
+  and "My code finally compiled" as neutral because none of the words are in its sentiment
+  dictionary. RoBERTa gets both right from context.
+- **Negation and understatement are where the transformer earns its place.** Journal
+  writing is full of "couldn't", "not my day" and "could have gone better". VADER only gets
+  4 in 10 understated entries right; RoBERTa gets 7.
+- **Neither model handles sarcasm.** 1 in 8 for RoBERTa, 0 for VADER. "Fantastic, my laptop
+  died" still looks positive to both. Fixing this would need fine-tuning on sarcastic
+  journal text, so for now it's a known limitation rather than something I hid.
+- **RoBERTa's main mistake is calling negative days positive** (8 of 49), usually mixed or
+  sarcastic entries that start with a positive word.
+
+**Caveats:** 120 entries is a small set, and I labeled them myself, so the numbers show
+direction rather than precision. A ~10-point difference on this set is meaningful; a 2-point one
+wouldn't be.
 
 ## API
 

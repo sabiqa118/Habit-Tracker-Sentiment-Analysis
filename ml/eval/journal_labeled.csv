@@ -1,23 +1,121 @@
-text,label
-"Crushed my morning run and felt great all day.",positive
-"Finally finished the project, I'm so relieved and proud.",positive
-"Had coffee with an old friend, really lovely afternoon.",positive
-"Slept 8 hours for once and my head feels clear.",positive
-"Not bad at all, the meeting went better than I expected.",positive
-"Small win: I read before bed instead of scrolling.",positive
-"Honestly can't stop smiling, the interview went well.",positive
-"Today was fine. Worked, ate, went to bed.",neutral
-"Did groceries and laundry. Nothing special.",neutral
-"Normal Tuesday. Some emails, a short walk.",neutral
-"Skipped the gym but it was a rest day anyway.",neutral
-"Watched a documentary about bridges.",neutral
-"Meh. Not great, not terrible.",neutral
-"Worked from the library today.",neutral
-"I skipped the workout again and I hate that I keep doing this.",negative
-"Barely slept, everything felt heavy and slow.",negative
-"Got into an argument with my roommate and I'm still annoyed.",negative
-"I'm so behind on everything, it's overwhelming.",negative
-"Not my best day, I felt anxious from the moment I woke up.",negative
-"Sure, another great day of doing nothing useful.",negative
-"I didn't hate the workout, which is new.",positive
-"No energy, no motivation, just tired.",negative
+text,label,kind
+Crushed my morning run and felt great all day.,positive,plain
+"Finally finished the project, I'm so relieved and proud.",positive,plain
+"Had coffee with an old friend, really lovely afternoon.",positive,plain
+"Slept 8 hours for once and my head feels clear.",positive,plain
+"Not bad at all, the meeting went better than I expected.",positive,negation
+Small win: I read before bed instead of scrolling.,positive,plain
+"Honestly can't stop smiling, the interview went well.",positive,plain
+"Today was fine. Worked, ate, went to bed.",neutral,plain
+Did groceries and laundry. Nothing special.,neutral,plain
+"Normal Tuesday. Some emails, a short walk.",neutral,plain
+Skipped the gym but it was a rest day anyway.,neutral,mixed
+Watched a documentary about bridges.,neutral,plain
+"Meh. Not great, not terrible.",neutral,negation
+Worked from the library today.,neutral,plain
+I skipped the workout again and I hate that I keep doing this.,negative,plain
+"Barely slept, everything felt heavy and slow.",negative,plain
+Got into an argument with my roommate and I'm still annoyed.,negative,plain
+"I'm so behind on everything, it's overwhelming.",negative,plain
+"Not my best day, I felt anxious from the moment I woke up.",negative,plain
+"Sure, another great day of doing nothing useful.",negative,sarcasm
+"I didn't hate the workout, which is new.",positive,negation
+"No energy, no motivation, just tired.",negative,plain
+Went for a swim before class and felt awake all morning.,positive,plain
+My code finally compiled and every test passed.,positive,plain
+"Called my mum for an hour, it really lifted me up.",positive,plain
+Got positive feedback on my presentation today.,positive,plain
+Cooked a proper meal instead of ordering in. Proud of that.,positive,plain
+"Sunny walk by the river, I needed that.",positive,plain
+Hit a new personal best on deadlifts.,positive,plain
+"Spent the evening playing board games with friends, laughed a lot.",positive,plain
+Felt calm and focused for most of the day.,positive,plain
+Seven days in a row of reading before bed. Feels good.,positive,plain
+Woke up rested without an alarm for the first time in weeks.,positive,plain
+Submitted the assignment two days early.,positive,plain
+"The study group actually helped, I finally get recursion.",positive,plain
+Got the internship offer!!,positive,plain
+"Rainy day but cosy, tea and a good book.",positive,mixed
+"Exhausted but happy, long hike with great views.",positive,mixed
+Work was stressful but the evening run reset everything.,positive,mixed
+"Didn't sleep much, still had a really fun day.",positive,mixed
+The exam was hard but I think I did well.,positive,mixed
+"Started slow, ended up being one of my better days.",positive,mixed
+Not a single panic moment today.,positive,negation
+I wasn't stressed about the deadline for once.,positive,negation
+Couldn't have asked for a better Sunday.,positive,negation
+"No complaints today, genuinely.",positive,negation
+"Nothing went wrong, which felt amazing.",positive,negation
+I don't think I've laughed this much in months.,positive,negation
+"Never thought I'd enjoy a 6am workout, but here we are.",positive,negation
+Decent day. Got some stuff done.,positive,understated
+Quietly satisfied with how today went.,positive,understated
+"Small progress on the thesis, but progress.",positive,understated
+Pretty good day overall.,positive,understated
+"Went to lectures, then the library, then home.",neutral,plain
+Had pasta for dinner. Early night.,neutral,plain
+Did a 20 minute walk and some reading.,neutral,plain
+"Mostly admin today, emails and forms.",neutral,plain
+Took the train to visit my aunt.,neutral,plain
+Rearranged my desk and cleaned the kitchen.,neutral,plain
+Worked on the frontend for a few hours.,neutral,plain
+Same routine as yesterday.,neutral,plain
+Watched two episodes and went to sleep.,neutral,plain
+"Dentist appointment in the morning, then work.",neutral,plain
+"Logged my habits, wrote this, going to bed.",neutral,plain
+Read about transformers for my project.,neutral,plain
+Busy but okay. Not much to say.,neutral,understated
+It was a day.,neutral,understated
+"Fine, I guess.",neutral,understated
+Nothing to report.,neutral,understated
+"Good morning, rough afternoon. Evens out.",neutral,mixed
+"Great workout, terrible lunch meeting.",neutral,mixed
+"Some wins, some losses, mostly average.",neutral,mixed
+Productive at work but skipped every habit.,neutral,mixed
+"Happy about the weekend, worried about Monday.",neutral,mixed
+"Not good, not bad, just tired-ish.",neutral,negation
+"Didn't do much, didn't need to.",neutral,negation
+"No gym, no reading, but no stress either.",neutral,negation
+Couldn't decide what to cook so I made toast.,neutral,negation
+"Woke up late, missed the lecture, and wasted the afternoon.",negative,plain
+Feeling lonely tonight.,negative,plain
+My manager criticised my work in front of everyone.,negative,plain
+Headache all day and I couldn't focus on anything.,negative,plain
+Failed the quiz I studied for.,negative,plain
+Doomscrolled for three hours instead of sleeping.,negative,plain
+I feel like I'm falling behind everyone in my class.,negative,plain
+Cancelled plans again because I had no energy.,negative,plain
+Ate junk all day and felt sluggish.,negative,plain
+Stressed about rent and money.,negative,plain
+Everything I touched today broke.,negative,plain
+Had a panic attack before the presentation.,negative,plain
+Snapped at my sister and felt guilty after.,negative,plain
+Broke my streak and now I don't feel like starting over.,negative,plain
+"Nice weather, but I spent it stuck inside feeling miserable.",negative,mixed
+The workout was good but the rest of the day was awful.,negative,mixed
+Got a lot done but felt anxious the entire time.,negative,mixed
+"Friends were great, but I can't shake this sad feeling.",negative,mixed
+Passed the exam but I'm too drained to care.,negative,mixed
+"Wow, what a fantastic idea to drink coffee at 10pm.",negative,sarcasm
+Love it when the bus just doesn't show up.,negative,sarcasm
+"Great, the deadline moved forward. Perfect.",negative,sarcasm
+"Fantastic, my laptop died right before saving.",negative,sarcasm
+"Yay, another all-nighter. Living the dream.",negative,sarcasm
+Brilliant start: spilled coffee on my notes.,negative,sarcasm
+"Oh good, more group project drama.",negative,sarcasm
+Nothing went right today.,negative,negation
+I couldn't get out of bed until noon.,negative,negation
+Not feeling like myself lately.,negative,negation
+No motivation to do any of my habits.,negative,negation
+I don't know why I even bother.,negative,negation
+"Didn't sleep, didn't eat properly, didn't study.",negative,negation
+Wasn't a good day.,negative,negation
+Could have gone better.,negative,understated
+Today was a bit much.,negative,understated
+Not my day.,negative,understated
+Kind of flat all day.,negative,understated
+Struggled.,negative,understated
+Hoping tomorrow is better.,negative,understated
+couldn't complete my assignment today.,negative,understated
+my parents slept before i could talk to them today.,negative, negation
+i miss my siblings.,negative,negation
