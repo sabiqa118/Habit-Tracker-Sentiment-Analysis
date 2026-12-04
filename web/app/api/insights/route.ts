@@ -1,39 +1,73 @@
 import { NextResponse } from "next/server";
 import { sql, DEMO_USER } from "@/lib/db";
+import { computeInsights, type StatsDay } from "@/lib/ml";
+import type { Comparison, Insight } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-// Don't claim a pattern from a handful of days
-const MIN_DAYS_EACH_SIDE = 3;
+const MIN_DAYS_EACH_SIDE = 3; // same as MIN_DAYS in ml/app/insights.py
 
 export async function GET() {
-  // One mood value per day = average of that day's entries
-  const insights = await sql`
-    with daily as (
-      select day, avg(sentiment_score) as score
-      from journal_entries
-      where user_id = ${DEMO_USER} and sentiment_score is not null
-      group by day
-    )
-    select h.id as habit_id, h.name,
-           avg(d.score) filter (where l.day is not null)::float as with_habit,
-           avg(d.score) filter (where l.day is null)::float     as without_habit,
-           count(*) filter (where l.day is not null)::int       as n_with,
-           count(*) filter (where l.day is null)::int           as n_without
+  // Whole history for the statistics: more days, tighter ranges.
+  const daily = await sql`
+    select day::text, avg(sentiment_score)::float as score
+    from journal_entries
+    where user_id = ${DEMO_USER} and sentiment_score is not null
+    group by day order by day
+  `;
+
+  const emotionRows = await sql`
+    select e.day::text as day, x.key as emotion, avg(x.value::float)::float as p
+    from journal_entries e
+    cross join lateral jsonb_each_text(e.emotions) x
+    where e.user_id = ${DEMO_USER} and e.emotions is not null
+    group by e.day, x.key
+  `;
+  const emotionsByDay = new Map<string, Record<string, number>>();
+  for (const r of emotionRows) {
+    const m = emotionsByDay.get(r.day) ?? {};
+    m[r.emotion] = r.p;
+    emotionsByDay.set(r.day, m);
+  }
+
+  const habits = await sql`
+    select h.id, h.name, coalesce(array_agg(l.day::text order by l.day) filter (where l.day is not null), '{}') as logged
     from habits h
-    cross join daily d
-    left join habit_logs l on l.habit_id = h.id and l.day = d.day
+    left join habit_logs l on l.habit_id = h.id
     where h.user_id = ${DEMO_USER}
     group by h.id, h.name
   `;
 
-  const result = insights
-    .filter((r) => r.n_with >= MIN_DAYS_EACH_SIDE && r.n_without >= MIN_DAYS_EACH_SIDE)
-    .map((r) => ({ ...r, diff: r.with_habit - r.without_habit }))
-    .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
+  const statsDays: StatsDay[] = daily.map((d) => ({
+    day: d.day,
+    score: Math.max(-1, Math.min(1, d.score)),
+    emotions: emotionsByDay.get(d.day) ?? {},
+  }));
 
-  // Fixed 30-day window ending today. Days without an analyzed entry have score null,
-  // so the ledger columns line up with the habit rows.
+  const fromMl = await computeInsights(
+    statsDays,
+    habits.map((h) => ({ id: h.id, name: h.name, logged: h.logged as string[] }))
+  );
+
+  // If the ML service is down, fall back to plain differences without ranges.
+  const insights: Insight[] =
+    fromMl ??
+    habits.map((h) => {
+      const set = new Set<string>(h.logged);
+      return {
+        habit_id: h.id,
+        name: h.name,
+        same_day: plainComparison(
+          statsDays.filter((d) => set.has(d.day)).map((d) => d.score),
+          statsDays.filter((d) => !set.has(d.day)).map((d) => d.score)
+        ),
+        next_day: null,
+        emotion_shifts: [],
+      };
+    });
+
+  // Fixed 30-day window ending today for the ledger. Days without an analyzed entry
+  // have score null, so the columns line up with the habit rows.
   const days = await sql`
     select d::date::text as day, round(avg(e.sentiment_score)::numeric, 3)::float as score
     from generate_series(current_date - 29, current_date, interval '1 day') d
@@ -41,15 +75,27 @@ export async function GET() {
       on e.day = d::date and e.user_id = ${DEMO_USER} and e.sentiment_score is not null
     group by d order by d
   `;
+  const windowStart = days[0]?.day ?? "";
+  const logs: Record<string, string[]> = Object.fromEntries(
+    habits.map((h) => [h.id, (h.logged as string[]).filter((d) => d >= windowStart)])
+  );
 
-  const logRows = await sql`
-    select l.habit_id, array_agg(l.day::text order by l.day) as days
-    from habit_logs l
-    join habits h on h.id = l.habit_id
-    where h.user_id = ${DEMO_USER} and l.day >= current_date - 29
-    group by l.habit_id
-  `;
-  const logs: Record<string, string[]> = Object.fromEntries(logRows.map((r) => [r.habit_id, r.days]));
+  return NextResponse.json({ insights, days, logs, ranges: fromMl !== null });
+}
 
-  return NextResponse.json({ insights: result, days, logs });
+function plainComparison(withVals: number[], withoutVals: number[]): Comparison | null {
+  if (withVals.length < MIN_DAYS_EACH_SIDE || withoutVals.length < MIN_DAYS_EACH_SIDE) return null;
+  const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  const w = mean(withVals);
+  const wo = mean(withoutVals);
+  return {
+    diff: w - wo,
+    ci_low: null,
+    ci_high: null,
+    with_mean: w,
+    without_mean: wo,
+    n_with: withVals.length,
+    n_without: withoutVals.length,
+    confident: null,
+  };
 }

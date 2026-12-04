@@ -1,8 +1,10 @@
 from contextlib import asynccontextmanager
+from datetime import date
 
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
+from . import insights as stats
 from .models import Analyzer
 from .safety import needs_support
 
@@ -56,3 +58,29 @@ def analyze(body: AnalyzeIn):
         baseline_score=result.baseline_score,
         model_version=result.model_version,
     )
+
+
+class DayIn(BaseModel):
+    day: date
+    score: float = Field(ge=-1, le=1, description="average mood that day")
+    emotions: dict[str, float] = Field(default_factory=dict)
+
+
+class HabitIn(BaseModel):
+    id: str
+    name: str
+    logged: list[date] = Field(default_factory=list)
+
+
+class InsightsIn(BaseModel):
+    days: list[DayIn] = Field(max_length=3700)
+    habits: list[HabitIn] = Field(max_length=200)
+
+
+@app.post("/insights")
+def insights(body: InsightsIn):
+    """Habit vs mood comparisons with bootstrap confidence intervals (see app/insights.py)."""
+    days = [stats.Day(d.day, d.score, d.emotions) for d in body.days]
+    habits = [(h.id, h.name, set(h.logged)) for h in body.habits]
+    results, level = stats.compute(days, habits)
+    return {"insights": results, "confidence": round(level, 4), "min_days": stats.MIN_DAYS}

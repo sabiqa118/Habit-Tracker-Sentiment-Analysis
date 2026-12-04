@@ -1,3 +1,5 @@
+import type { Insight } from "./types";
+
 export type Analysis = {
   sentiment: { label: "negative" | "neutral" | "positive"; score: number };
   emotions: Record<string, number>;
@@ -23,6 +25,27 @@ export async function analyze(text: string): Promise<Analysis | null> {
     return (await res.json()) as Analysis;
   } catch (err) {
     console.error("analyze failed:", err);
+    return null;
+  }
+}
+
+export type StatsDay = { day: string; score: number; emotions: Record<string, number> };
+type StatsHabit = { id: string; name: string; logged: string[] };
+
+/** Habit vs mood comparisons with confidence ranges. Returns null if the ML service is down. */
+export async function computeInsights(days: StatsDay[], habits: StatsHabit[]): Promise<Insight[] | null> {
+  try {
+    const res = await fetch(`${ML_URL}/insights`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ days, habits }),
+      signal: AbortSignal.timeout(15_000),
+      cache: "no-store",
+    });
+    if (!res.ok) throw new Error(`ML service returned ${res.status}`);
+    return ((await res.json()) as { insights: Insight[] }).insights;
+  } catch (err) {
+    console.error("computeInsights failed:", err);
     return null;
   }
 }

@@ -26,8 +26,17 @@ flowchart LR
    a VADER baseline score, and a `needs_support` flag.
 3. The entry and its scores are stored in Postgres. If the ML service is down,
    the entry is still saved and simply marked as not analyzed.
-4. `/api/insights` averages mood per day and compares days with and without each
-   habit. A habit only shows up once it has at least 3 days on each side.
+4. `/api/insights` sends your daily mood and habit history to the ML service, which
+   compares mood on days you kept each habit with days you didn't, both on the same
+   day and the day after (`ml/app/insights.py`).
+
+**Not overclaiming.** Each difference gets a bootstrap confidence interval, and a
+habit is only highlighted when the whole interval is above or below zero. Because
+every habit adds two comparisons, the intervals are Bonferroni-corrected: with 3
+habits each one is a 99.2% interval, so across all of them the chance of a false
+alarm stays around 5%. In the demo data this matters: without the correction, Sleep
+showed a "next-day effect" that was pure chance. If the ML service is down, the app
+falls back to plain averages and says that ranges are unavailable.
 
 **Safety:** if an entry looks like it describes a crisis, the app doesn't respond
 with an upbeat AI message. It shows a calm card with helpline resources instead.
@@ -62,11 +71,12 @@ moodhabit/
 │   ├── app/
 │   │   ├── main.py             # /health, /analyze
 │   │   ├── models.py           # RoBERTa sentiment, DistilRoBERTa emotions, VADER fallback
+│   │   ├── insights.py         # bootstrap intervals, next-day effects, Bonferroni
 │   │   └── safety.py           # crisis keyword check
 │   ├── eval/
 │   │   ├── evaluate.py         # accuracy + macro-F1, baseline vs transformer
 │   │   └── journal_labeled.csv # hand-labeled journal entries
-│   ├── tests/test_api.py
+│   ├── tests/                  # API, safety and statistics tests
 │   ├── scripts/download_models.py  # bakes models into the Docker image
 │   ├── requirements.txt        # prod (incl. torch, CPU build in Docker)
 │   ├── requirements-dev.txt    # tests/CI (no torch)
@@ -170,6 +180,7 @@ wouldn't be.
 | POST   | `/api/entries`              | `{ body }` → saves and analyzes |
 | GET    | `/api/insights`             | Per-habit mood difference + 30-day trend |
 | POST   | ML `:8000/analyze`          | `{ text }` → sentiment, emotions, baseline, `needs_support` |
+| POST   | ML `:8000/insights`         | daily mood + habit logs → differences with confidence ranges |
 
 ## Tech
 

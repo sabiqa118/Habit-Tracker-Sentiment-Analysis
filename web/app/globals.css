@@ -15,7 +15,7 @@
   --body: "Instrument Sans Variable", "Segoe UI", system-ui, sans-serif;
 
   --label-w: 9.5rem;
-  --effect-w: 13rem;
+  --effect-w: 16rem;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -201,17 +201,26 @@ button:disabled { opacity: 0.45; cursor: default; }
 .bar.neu { background: var(--neu); }
 @keyframes grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 
-.habit-row .cell { height: 3rem; }
+.habit-row .cell { height: 3.75rem; }
 .mark { width: 100%; max-width: 0.875rem; aspect-ratio: 1; border-radius: 50%; background: var(--mark-off); }
 .mark.on { background: var(--ink); }
 
 .effect-head { align-self: end; padding: 0 0 0.25rem 1.25rem; margin-bottom: 1rem; color: var(--muted); font-size: 0.8125rem; }
-.effect { display: flex; flex-direction: column; justify-content: center; padding-left: 1.25rem; line-height: 1.25; }
-.effect strong { font-family: var(--display); font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.effect { display: flex; flex-direction: column; justify-content: center; gap: 0.125rem; padding-left: 1.25rem; line-height: 1.25; }
+.effect-top { display: flex; align-items: center; gap: 0.75rem; }
+.effect strong { font-family: var(--display); font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 3.25rem; }
 .effect strong.pos { color: var(--pos); }
 .effect strong.neg { color: var(--neg); }
-.effect strong.neu { color: var(--muted); }
-.effect .muted { font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.effect strong.neu, .effect strong.muted { color: var(--muted); }
+.effect-note { font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.whisker { flex: none; overflow: visible; }
+.whisker .track { stroke: var(--rule); stroke-width: 1; }
+.whisker .zero { stroke: var(--muted); stroke-width: 1.25; }
+.whisker .range { fill: var(--neu); opacity: 0.4; }
+.whisker .dot { fill: var(--neu); }
+.whisker.pos .range, .whisker.pos .dot { fill: var(--pos); }
+.whisker.neg .range, .whisker.neg .dot { fill: var(--neg); }
 
 .axis .tick {
   display: flex; justify-content: center;
@@ -224,7 +233,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 .effect-inline { display: none; font-size: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .effect-inline.pos { color: var(--pos); }
 .effect-inline.neg { color: var(--neg); }
-.effect-inline.neu { color: var(--muted); }
+.effect-inline.neu, .effect-inline.muted { color: var(--muted); font-weight: 500; }
 
 .more { margin-top: 1.5rem; }
 

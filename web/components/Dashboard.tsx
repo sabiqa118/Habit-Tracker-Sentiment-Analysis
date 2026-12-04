@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { DayMood, Entry, Habit, Insight, InsightsResponse } from "@/lib/types";
+import type { Comparison, DayMood, Entry, Habit, Insight, InsightsResponse } from "@/lib/types";
 
 const MIN_DAYS = 3;
 const ENTRIES_SHOWN = 6; // keep in sync with MIN_DAYS_EACH_SIDE in api/insights
@@ -33,6 +33,7 @@ export default function Dashboard() {
   const [insights, setInsights] = useState<Insight[]>([]);
   const [days, setDays] = useState<DayMood[]>([]);
   const [logs, setLogs] = useState<Record<string, string[]>>({});
+  const [ranges, setRanges] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [today, setToday] = useState("");
 
@@ -56,6 +57,7 @@ export default function Dashboard() {
       setInsights(i.insights);
       setDays(i.days);
       setLogs(i.logs);
+      setRanges(i.ranges);
       setError(null);
     } catch {
       setError("Can't reach the server. Check that the database container is running, then reload.");
@@ -197,7 +199,7 @@ export default function Dashboard() {
         </aside>
       </section>
 
-      <Ledger days={days} habits={habits} logs={logs} insights={insights} />
+      <Ledger days={days} habits={habits} logs={logs} insights={insights} ranges={ranges} />
 
       <section className="entries" aria-labelledby="entries-title">
         <h2 id="entries-title">Earlier entries</h2>
@@ -234,11 +236,13 @@ function Ledger({
   habits,
   logs,
   insights,
+  ranges,
 }: {
   days: DayMood[];
   habits: Habit[];
   logs: Record<string, string[]>;
   insights: Insight[];
+  ranges: boolean;
 }) {
   const byHabit = useMemo(() => new Map(insights.map((i) => [i.habit_id, i])), [insights]);
   const logged = useMemo(
@@ -290,8 +294,10 @@ function Ledger({
               <div className="row habit-row" role="row" key={h.id}>
                 <span className="row-label" role="rowheader">
                   {h.name}
-                  <span className={`effect-inline ${ins ? (ins.diff >= 0.05 ? "pos" : ins.diff <= -0.05 ? "neg" : "neu") : "muted"}`}>
-                    {ins ? signed(ins.diff) : "Not enough days"}
+                  <span className={`effect-inline ${effectTone(ins?.same_day ?? null)}`}>
+                    {ins?.same_day
+                      ? signed(ins.same_day.diff) + (ins.same_day.confident === false ? ", could be chance" : "")
+                      : "Not enough days"}
                   </span>
                 </span>
                 {days.map((d) => (
@@ -300,16 +306,7 @@ function Ledger({
                   </span>
                 ))}
                 <span className="effect" role="cell">
-                  {ins ? (
-                    <>
-                      <strong className={ins.diff >= 0.05 ? "pos" : ins.diff <= -0.05 ? "neg" : "neu"}>{signed(ins.diff)}</strong>
-                      <span className="muted">
-                        {signed(ins.with_habit)} on {ins.n_with} days vs {signed(ins.without_habit)} on {ins.n_without}
-                      </span>
-                    </>
-                  ) : (
-                    <span className="muted">Needs {MIN_DAYS} days each way</span>
-                  )}
+                  <Effect insight={ins} />
                 </span>
               </div>
             );
@@ -328,9 +325,70 @@ function Ledger({
       </div>
 
       <p className="footnote muted">
-        Differences compare your average mood on days you kept a habit with days you didn&apos;t. They show patterns
-        in your own entries, not cause and effect.
+        {ranges
+          ? "The bar beside each number is the range the real difference most likely falls in, with the vertical tick at zero. A habit is only coloured when that whole range sits above or below zero; otherwise the difference could be chance. Ranges are 95% confidence across all your habits together, so tracking more habits doesn’t produce more false alarms. "
+          : "Confidence ranges are unavailable while the analysis service is offline, so these are plain averages. "}
+        These are patterns in your own entries, not proof of cause and effect.
       </p>
     </section>
+  );
+}
+
+function effectTone(c: Comparison | null) {
+  if (!c) return "muted";
+  if (c.confident === null) return c.diff >= 0.05 ? "pos" : c.diff <= -0.05 ? "neg" : "neu"; // no ranges available
+  if (!c.confident) return "neu";
+  return c.diff > 0 ? "pos" : "neg";
+}
+
+function emotionText(shifts: Insight["emotion_shifts"]) {
+  const parts = shifts.map((s) => `${s.diff > 0 ? "more" : "less"} ${s.emotion}`);
+  if (parts.length === 0) return "";
+  const text = parts.join(", ");
+  return text[0].toUpperCase() + text.slice(1);
+}
+
+function Effect({ insight }: { insight: Insight | undefined }) {
+  const c = insight?.same_day ?? null;
+  if (!c) return <span className="effect-note">Needs {MIN_DAYS} days each way</span>;
+
+  const t = effectTone(c);
+  const next = insight?.next_day;
+  let note: string;
+  if (c.confident === false) note = "Could be chance";
+  else if (c.confident && insight && insight.emotion_shifts.length > 0) note = emotionText(insight.emotion_shifts);
+  else note = `${c.n_with} days kept, ${c.n_without} not`;
+
+  return (
+    <>
+      <span className="effect-top">
+        <strong className={t}>{signed(c.diff)}</strong>
+        {c.ci_low !== null && c.ci_high !== null && <Whisker c={c} tone={t} />}
+      </span>
+      <span className="effect-note">{note}</span>
+      {next?.confident && (
+        <span className="effect-note">
+          {next.diff > 0 ? "Also lifts" : "Also lowers"} the next day ({signed(next.diff)})
+        </span>
+      )}
+    </>
+  );
+}
+
+/** Confidence range on a fixed -0.8..+0.8 scale (real differences rarely go further), zero marked. */
+const WHISKER_SPAN = 0.8;
+function Whisker({ c, tone }: { c: Comparison; tone: string }) {
+  const w = 124, h = 16, mid = w / 2;
+  const x = (v: number) => mid + (Math.max(-WHISKER_SPAN, Math.min(WHISKER_SPAN, v)) / WHISKER_SPAN) * (mid - 4);
+  const lo = x(c.ci_low ?? c.diff), hi = x(c.ci_high ?? c.diff);
+  return (
+    <svg className={`whisker ${tone}`} width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img"
+      aria-label={`95% range ${signed(c.ci_low)} to ${signed(c.ci_high)}`}>
+      <title>{`95% range: ${signed(c.ci_low)} to ${signed(c.ci_high)}`}</title>
+      <line className="track" x1={2} x2={w - 2} y1={h / 2} y2={h / 2} />
+      <line className="zero" x1={mid} x2={mid} y1={1} y2={h - 1} />
+      <rect className="range" x={lo} y={h / 2 - 3} width={Math.max(2, hi - lo)} height={6} rx={3} />
+      <circle className="dot" cx={x(c.diff)} cy={h / 2} r={4} />
+    </svg>
   );
 }

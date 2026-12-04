@@ -3,8 +3,9 @@
 Each week ends with something you can show. If a week slips, cut its stretch
 items, not the "done when" line.
 
-**Status:** the week 1 scaffold exists and runs end to end (API, UI, seed data,
-ML service in VADER mode, tests, CI).
+**Status:** weeks 1–3 done. The app runs end to end, the eval shows RoBERTa at 0.79
+vs VADER at 0.61 on 120 labeled entries, and insights carry Bonferroni-corrected
+bootstrap ranges. Next: week 4 (auth).
 
 ---
 
