@@ -3,9 +3,8 @@
 Each week ends with something you can show. If a week slips, cut its stretch
 items, not the "done when" line.
 
-**Status:** weeks 1–3 done; week 4 code done (magic-link sign-in, per-user data,
-read-only demo, RLS with a CI isolation test), waiting on the Supabase project setup in
-docs/SUPABASE.md. Next: week 5 (deploy).
+**Status:** all six weeks of code done. Left to do in your own accounts: the deploy
+steps in docs/DEPLOY.md, then the live link in the README and the repo's About section.
 
 ---
 

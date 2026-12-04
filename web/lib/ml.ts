@@ -9,14 +9,20 @@ export type Analysis = {
   model_version: string;
 };
 
-const ML_URL = process.env.ML_URL ?? "http://localhost:8000";
+const ML_URL = (process.env.ML_URL || "http://localhost:8000").replace(/\/$/, "");
+
+/** Shared secret for the ML service (set the same ML_API_KEY on both sides in production). */
+function mlHeaders(): HeadersInit {
+  const key = process.env.ML_API_KEY;
+  return key ? { "Content-Type": "application/json", "X-API-Key": key } : { "Content-Type": "application/json" };
+}
 
 /** Returns null if the ML service is down, so the entry is still saved. */
 export async function analyze(text: string): Promise<Analysis | null> {
   try {
     const res = await fetch(`${ML_URL}/analyze`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: mlHeaders(),
       body: JSON.stringify({ text }),
       signal: AbortSignal.timeout(30_000),
       cache: "no-store",
@@ -37,7 +43,7 @@ export async function computeInsights(days: StatsDay[], habits: StatsHabit[]): P
   try {
     const res = await fetch(`${ML_URL}/insights`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: mlHeaders(),
       body: JSON.stringify({ days, habits }),
       signal: AbortSignal.timeout(15_000),
       cache: "no-store",

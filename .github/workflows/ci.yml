@@ -16,6 +16,8 @@ jobs:
         with: { python-version: "3.11", cache: pip, cache-dependency-path: ml/requirements-dev.txt }
       - run: pip install -r requirements-dev.txt
       - run: pytest -q
+      - name: Crisis-check patterns match the web app's fallback copy
+        run: diff app/safety_patterns.json ../web/lib/safety-patterns.json
       - run: python eval/evaluate.py
 
   web:

@@ -5,20 +5,12 @@ Deliberately simple and high-recall: a false positive shows a kind message,
 a false negative could miss someone who needs help. Improving this is a
 good stretch goal (see docs/PLAN.md), but never replace it with "AI therapy".
 """
+import json
 import re
+from pathlib import Path
 
-_PATTERNS = [
-    r"\bkill(ing)? myself\b",
-    r"\bend(ing)? (it all|my life)\b",
-    r"\bsuicid(e|al)\b",
-    r"\bwant(ed)? to die\b",
-    r"\bdon'?t want to (live|be alive|be here)\b",
-    r"\bno reason to live\b",
-    r"\bself[- ]?harm\b",
-    r"\bhurt(ing)? myself\b",
-    r"\bcut(ting)? myself\b",
-    r"\bbetter off without me\b",
-]
+# Shared with the web app's fallback check (web/lib/safety-patterns.json); CI keeps them identical.
+_PATTERNS = json.loads((Path(__file__).parent / "safety_patterns.json").read_text(encoding="utf-8"))["patterns"]
 _RE = re.compile("|".join(_PATTERNS), re.IGNORECASE)
 
 

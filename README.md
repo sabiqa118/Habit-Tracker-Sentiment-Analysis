@@ -1,12 +1,38 @@
 # MoodHabit
 
+[![CI](https://github.com/sabiqa118/Habit-Tracker-Sentiment-Analysis/actions/workflows/ci.yml/badge.svg)](https://github.com/sabiqa118/Habit-Tracker-Sentiment-Analysis/actions/workflows/ci.yml)
+
 **A habit journal that learns which habits actually improve your mood.**
 
-Check off your habits, write a few lines about your day, and MoodHabit runs NLP
-models on each entry (sentiment + emotion). Over time it compares your mood on
-days you did a habit with days you didn't, and tells you what's working.
+Write a few lines a day and tick off your habits. A transformer model reads how each
+entry feels, and the app compares your mood on days you kept a habit with days you
+didn't, and says so honestly when a pattern could just be chance.
 
-> Screenshot / GIF goes here (week 6)  ·  Live demo: _coming in week 5_
+**[Live demo](https://YOUR-APP.vercel.app)**: click *Look around the demo first* to browse 30 days of sample data without signing up.
+
+![Writing an entry, ticking a habit, and the 30-day ledger updating](docs/images/demo.gif)
+
+## Highlights
+
+- **NLP measured, not assumed.** On 120 journal entries I labeled myself, RoBERTa gets
+  **79% accuracy vs 61%** for the rule-based VADER baseline. The breakdown by kind of language
+  shows where the gain comes from (negation 57% → 83%, understatement 40% → 73%) and where
+  neither model works (sarcasm, 1 in 8). [Details](#does-the-transformer-actually-help)
+- **Statistics that don't overclaim.** Each habit's effect gets a bootstrap confidence interval,
+  Bonferroni-corrected across all comparisons. The correction caught a fake "sleep lowers your
+  mood the next day" pattern in the demo data.
+- **Security tested, not just configured.** Magic-link sign-in with Supabase Auth and Row Level
+  Security, with a CI test proving two users can't read or change each other's data (and that the
+  test fails without the policies). The ML service needs an API key; entries are rate-limited.
+- **Built for real conditions.** The free ML host sleeps when idle: entries still save, the crisis
+  check still runs in the web app, and missed entries are analyzed later. The demo data keeps
+  itself current.
+- **Careful with sensitive writing.** Entries that sound like a crisis get helpline resources,
+  never an AI-generated reply.
+
+**Stack:** Next.js 15, React 19, TypeScript, FastAPI, Hugging Face Transformers (RoBERTa,
+DistilRoBERTa), VADER, NumPy, PostgreSQL, Supabase (Auth + RLS), Docker, GitHub Actions.
+Deployed on Vercel, Hugging Face Spaces and Supabase.
 
 ## How it works
 
@@ -51,6 +77,9 @@ with an upbeat AI message. It shows a calm card with helpline resources instead.
 The check is deliberately simple and high-recall (`ml/app/safety.py`).
 
 ## Repo structure
+
+<details>
+<summary>Show the file tree</summary>
 
 ```
 moodhabit/
@@ -105,8 +134,11 @@ moodhabit/
 │
 └── docs/
     ├── PLAN.md                 # 6-week build plan
-    └── SUPABASE.md             # setting up sign-in and the hosted database
+    ├── SUPABASE.md             # setting up sign-in and the hosted database
+    └── DEPLOY.md               # Vercel + Hugging Face Spaces + Supabase
 ```
+
+</details>
 
 ## Run it
 
@@ -142,6 +174,10 @@ clear positive difference and Reading near zero. That's a quick sanity check
 that the pipeline works.
 
 ## Tests and evaluation
+
+CI runs on every push: 20 Python tests (API, API key, crisis check, statistics with known
+answers), the sentiment evaluation, a TypeScript typecheck and production build, the database
+schema, and the Row Level Security isolation test.
 
 ```bash
 cd ml && USE_TRANSFORMERS=0 pytest -q
@@ -196,20 +232,37 @@ wouldn't be.
 | POST   | `/api/habits`               | `{ name }` → new habit |
 | POST   | `/api/habits/:id/toggle`    | Check or uncheck today |
 | GET    | `/api/entries`              | Last 20 entries with scores |
-| POST   | `/api/entries`              | `{ body }` → saves and analyzes |
+| POST   | `/api/entries`              | `{ body }` → saves and analyzes (5/min, 50/day) |
+| POST   | `/api/entries/reanalyze`    | Analyzes entries saved while the ML service was asleep |
 | GET    | `/api/insights`             | Per-habit mood difference + 30-day trend |
 | POST   | ML `:8000/analyze`          | `{ text }` → sentiment, emotions, baseline, `needs_support` |
 | POST   | ML `:8000/insights`         | daily mood + habit logs → differences with confidence ranges |
 
-## Tech
+## Deployment
 
-Next.js 15 · React 19 · TypeScript · PostgreSQL / Supabase · FastAPI · Hugging Face
-Transformers (RoBERTa, DistilRoBERTa) · VADER · Docker · GitHub Actions
+Next.js on Vercel, the ML service as a Docker Space on Hugging Face, Postgres and Auth on
+Supabase. Step-by-step in [docs/DEPLOY.md](docs/DEPLOY.md), including a table of which
+protection covers which risk.
 
 ## Limitations
 
 - Insights are correlations in one person's data, not cause and effect. The UI says so.
 - Built-in Supabase email only reaches your own team, about 2 emails an hour. Real users need custom SMTP (week 5).
-- The demo account's sample data is dated from the day it was loaded, so it ages out of the 30-day view (refresh planned for week 5).
+- The free ML host sleeps after a few idle days; the first entry after that is analyzed on a later visit.
 - The safety check is keyword-based. It errs on the side of showing resources and is not a
   substitute for professional help.
+
+## What I'd do next
+
+- **Sarcasm:** fine-tune on journal-style text with sarcastic examples, and keep it only if it
+  beats the current model on a held-out set without getting worse on plain entries.
+- **A second labeler** for the evaluation set, to measure agreement (Cohen's kappa) instead of
+  trusting one person's labels.
+- **Block bootstrap:** mood on consecutive days is correlated, and resampling runs of days would
+  give more honest intervals than resampling single days.
+
+## Author
+
+Built by Syeda Sabiqa Zehra, AI student at Deggendorf Institute of Technology.
+[LinkedIn](https://www.linkedin.com/in/YOUR-HANDLE) | [GitHub](https://github.com/sabiqa118)
+

@@ -1,0 +1,15 @@
+{
+  "_comment": "Crisis phrases (case-insensitive regex). Used by ml/app/safety.py AND web/lib/safety.ts. Keep both copies identical: CI fails if they differ.",
+  "patterns": [
+    "\\bkill(ing)? myself\\b",
+    "\\bend(ing)? (it all|my life)\\b",
+    "\\bsuicid(e|al)\\b",
+    "\\bwant(ed)? to die\\b",
+    "\\bdon'?t want to (live|be alive|be here)\\b",
+    "\\bno reason to live\\b",
+    "\\bself[- ]?harm\\b",
+    "\\bhurt(ing)? myself\\b",
+    "\\bcut(ting)? myself\\b",
+    "\\bbetter off without me\\b"
+  ]
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Comparison, DayMood, Entry, Habit, Insight, InsightsResponse } from "@/lib/types";
 
 const MIN_DAYS = 3;
@@ -74,6 +74,20 @@ export default function Dashboard({ viewer }: { viewer: ViewerInfo }) {
     }
   }, []);
 
+  // Entries saved while the ML service was asleep get analyzed once it answers again.
+  const reanalyzeTried = useRef(false);
+  useEffect(() => {
+    if (reanalyzeTried.current || !viewer.canWrite) return;
+    if (!entries.some((e) => e.sentiment_label === null)) return;
+    reanalyzeTried.current = true;
+    fetch("/api/entries/reanalyze", { method: "POST" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((r) => {
+        if (r?.updated > 0) load();
+      })
+      .catch(() => {});
+  }, [entries, viewer.canWrite, load]);
+
   useEffect(() => {
     // Set on the client so the date matches the reader's own time zone
     setToday(new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }));
@@ -89,11 +103,15 @@ export default function Dashboard({ viewer }: { viewer: ViewerInfo }) {
   async function addHabit(e: React.FormEvent) {
     e.preventDefault();
     if (!newHabit.trim()) return;
-    await fetch("/api/habits", {
+    const res = await fetch("/api/habits", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: newHabit }),
     });
+    if (!res.ok) {
+      setNotice((await res.json().catch(() => ({}))).error ?? "The habit wasn't added. Try again.");
+      return;
+    }
     setNewHabit("");
     load();
   }
@@ -115,7 +133,7 @@ export default function Dashboard({ viewer }: { viewer: ViewerInfo }) {
       return;
     }
     setDraft("");
-    if (data.analysis?.needs_support) {
+    if (data.needs_support) {
       setShowSupport(true);
     } else if (!data.analyzed) {
       setNotice("Entry saved. Mood analysis is offline, so this one won't count towards your patterns.");
