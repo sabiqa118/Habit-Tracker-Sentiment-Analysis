@@ -84,21 +84,21 @@ data still surfaces Workout and Sleep but not Reading.
 
 **Goal:** a live URL on your CV.
 
-- [ ] ML service → Hugging Face Spaces (Docker Space, free CPU tier). The `ml/Dockerfile` already
-      bakes the models into the image
-- [ ] Web → Vercel. Set `DATABASE_URL` (Supabase pooler, port 6543) and `ML_URL`
-- [ ] Handle cold starts: free Spaces go to sleep. Entries already save when the ML call fails, so add
-      a "re-analyze pending entries" endpoint or job for rows where `sentiment_label is null`
-- [ ] Protect the ML endpoint with a shared secret header so randoms can't use your Space
-- [ ] Basic rate limit on `POST /api/entries`
-- [ ] Custom SMTP (e.g. Brevo or Resend free tier) so sign-in emails reach anyone, not just your Supabase team
-- [ ] Keep the demo fresh: a small SQL function that shifts the demo account's dates so the 30-day view never empties
+- [x] ML service → Google Cloud Run (scales to zero, max 1 instance). Hugging Face Docker Spaces
+      became PRO-only in July 2026, and the models need ~1.5 GB, more than most free hosts offer
+- [ ] Web → Vercel. Set `DATABASE_URL` (Supabase pooler, port 6543), `ML_URL` and `ML_API_KEY`
+- [x] Handle cold starts: entries save when the ML call fails; `POST /api/entries/reanalyze` catches up later
+- [x] Protect the ML endpoint with a shared secret header (`ML_API_KEY`)
+- [x] Rate limits counted in the database (5 entries/minute, 50/day, 30 habits)
+- [x] Crisis check also runs in the web app when the ML service is unreachable
+- [x] Keep the demo fresh: shift the demo account's dates so the 30-day view never empties
 - [ ] Add the live URL to Supabase Auth's Site URL and Redirect URLs, and set `SITE_URL` on Vercel
+- [ ] Optional: custom SMTP (e.g. Brevo) so sign-in emails reach anyone, not just your Supabase team
 
-**Done when:** you can sign up on the live site from your phone and see your entry get analyzed.
+**Done when:** you can sign in on the live site from your phone and see your entry get analyzed.
 
-**Talking point:** "Next.js on Vercel, FastAPI on HF Spaces, Postgres on Supabase, and it degrades
-gracefully when the model is asleep."
+**Talking point:** "Next.js on Vercel, FastAPI on Cloud Run, Postgres on Supabase, and it degrades
+gracefully while the model service is starting up."
 
 ---
 

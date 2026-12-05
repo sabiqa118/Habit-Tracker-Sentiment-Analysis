@@ -4,7 +4,7 @@ import { sql } from "@/lib/db";
 import { analyze } from "@/lib/ml";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 60; // the first call may wake a sleeping Hugging Face Space
+export const maxDuration = 60; // the first call may have to wait for the ML service to start
 
 const BATCH = 5;
 

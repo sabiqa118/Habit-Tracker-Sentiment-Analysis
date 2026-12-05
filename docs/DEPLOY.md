@@ -1,12 +1,16 @@
 # Deploying MoodHabit
 
-About 40 minutes, most of it waiting for builds. Everything here is on free tiers.
+About 40 minutes, most of it waiting for builds. Vercel and Supabase are free; Google Cloud Run
+has a monthly free allowance that a portfolio demo stays well inside (details in step 2).
 
 ```
 Browser ──> Vercel (Next.js) ──> Supabase (Postgres + Auth)
                   │
-                  └──> Hugging Face Space (FastAPI + models), protected by ML_API_KEY
+                  └──> Google Cloud Run (FastAPI + models), protected by ML_API_KEY
 ```
+
+> Why not Hugging Face Spaces? Since July 2026, Docker Spaces need a paid PRO plan, and the
+> models need about 1.5 GB of memory, more than most free hosts (512 MB) give you.
 
 Before you start, finish [SUPABASE.md](SUPABASE.md) so sign-in works locally.
 
@@ -21,32 +25,63 @@ In PowerShell:
 
 Copy the result into your password manager as **ML_API_KEY**. You'll paste it in two places.
 
-## 2. ML service on Hugging Face Spaces
+## 2. ML service on Google Cloud Run
 
-1. Sign in at [huggingface.co](https://huggingface.co) → your avatar → **New Space**.
-2. Name `moodhabit-ml`, SDK **Docker**, template **Blank**, hardware **CPU basic (free)**, visibility **Public**.
-   (Public is fine: every route except `/health` needs the key.)
-3. In the Space: **Settings** → **Variables and secrets** → **New secret**: name `ML_API_KEY`, value from step 1.
-4. Create a token to push with: avatar → **Settings** → **Access Tokens** → **Create new token**, type **Write**.
-5. Push only the `ml/` folder to the Space. From the repo root:
+You do all of this in the browser; nothing to install.
 
-   ```powershell
-   git remote add space https://huggingface.co/spaces/<your-hf-username>/moodhabit-ml
-   git push space "$(git subtree split --prefix ml main):main" --force
-   ```
+**a) Project, billing and a safety net**
 
-   When asked for a password, paste the **token**, not your Hugging Face password.
-   `--force` is fine here: it only replaces the starter README the Space was created with.
+1. Go to [console.cloud.google.com](https://console.cloud.google.com), sign in, and create a project
+   called `moodhabit`. Note its **Project ID** (shown under the name, e.g. `moodhabit-473212`).
+2. Google asks you to set up a billing account with a card. New accounts also get free trial credit.
+   Cloud Run's free allowance (CPU, memory and requests per month) covers a demo that people try
+   now and then, and the service scales to zero when nobody uses it.
+3. **Set a budget alert before deploying:** search for **Budgets & alerts** → **Create budget** →
+   amount **€5**, alerts at 50%, 90% and 100%. Google then emails you long before anything adds up.
+   A budget sends alerts but doesn't stop spending, which is why the deploy command below also caps
+   the service at a single instance.
 
-6. Open the Space's **Logs** tab. The first build takes 10–15 minutes (PyTorch plus about 1 GB of models).
-7. When it says *Running*, check `https://<your-hf-username>-moodhabit-ml.hf.space/health` in a browser.
-   It should show `"backend":"transformers"`.
+**b) Deploy from Cloud Shell**
 
-Later, when you change anything in `ml/`, push again with the same `git push space ...` command.
+Click the **Activate Cloud Shell** icon (`>_`, top right). A terminal opens at the bottom of the page.
+Paste these lines one at a time, replacing `PROJECT_ID` and `YOUR_ML_API_KEY`:
 
-> Free Spaces go to sleep after a couple of days without traffic, and waking takes about a minute.
-> The app handles this: entries save immediately, the crisis check still runs in the web app, and
-> entries are analyzed on a later visit once the Space is awake.
+```bash
+gcloud config set project PROJECT_ID
+gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com
+gcloud config set builds/timeout 1800
+
+git clone https://github.com/sabiqa118/Habit-Tracker-Sentiment-Analysis.git
+cd Habit-Tracker-Sentiment-Analysis
+
+gcloud run deploy moodhabit-ml \
+  --source ml \
+  --region europe-west1 \
+  --memory 2Gi --cpu 1 \
+  --min-instances 0 --max-instances 1 \
+  --timeout 120 \
+  --allow-unauthenticated \
+  --set-env-vars ML_API_KEY=YOUR_ML_API_KEY
+```
+
+- If it asks to create an Artifact Registry repository, answer **Y**.
+- The build takes 10–15 minutes (PyTorch plus about 1 GB of models). `builds/timeout 1800` gives it 30
+  minutes instead of the default 10.
+- `--allow-unauthenticated` only means Google doesn't add its own login in front; your `ML_API_KEY`
+  still protects every route except `/health`.
+- `europe-west1` (Belgium) is close to Frankfurt and in Google's cheapest price tier.
+- Storing the ~1.5 GB image in Artifact Registry may cost a few cents a month beyond its free storage.
+
+At the end it prints a **Service URL** like `https://moodhabit-ml-abc123-ew.a.run.app`. Open
+`<Service URL>/health` in your browser. The first request takes up to a minute while the service starts
+and loads the models; then it should show `"backend":"transformers"`.
+
+**Updating later:** in Cloud Shell, `cd Habit-Tracker-Sentiment-Analysis && git pull`, then run the
+same `gcloud run deploy` command again.
+
+> With `--min-instances 0` the service shuts down when idle, so the first visitor after a quiet spell
+> waits while it starts. The app handles this: entries save immediately, the crisis check still runs
+> in the web app, and entries are analyzed on a later visit.
 
 ## 3. Web app on Vercel
 
@@ -60,7 +95,7 @@ Later, when you change anything in `ml/`, push again with the same `git push spa
    | `DATABASE_URL` | Supabase **Transaction pooler** string (port 6543), same as your `.env` |
    | `SUPABASE_URL` | `https://<project-ref>.supabase.co` |
    | `SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_...` |
-   | `ML_URL` | `https://<your-hf-username>-moodhabit-ml.hf.space` (no trailing slash) |
+   | `ML_URL` | the Cloud Run **Service URL** from step 2 (no trailing slash) |
    | `ML_API_KEY` | the key from step 1 |
    | `SITE_URL` | leave for now; you'll set it in step 4 |
 
@@ -83,10 +118,10 @@ Supabase dashboard → **Authentication** → **URL Configuration**:
 - [ ] The live site shows the sign-in page.
 - [ ] **Look around the demo first** shows 30 days of data, with Sleep and Workout highlighted.
 - [ ] Sign in with your Supabase account email. The link from the email opens your journal.
-- [ ] Save an entry: it shows how it reads. If the Space was asleep, wait a minute and reload.
+- [ ] Save an entry: it shows how it reads. If the ML service was asleep, wait a minute and reload.
 - [ ] The ML service refuses strangers. This should return **401**:
       ```powershell
-      Invoke-WebRequest -Method Post -Uri "https://<your-hf-username>-moodhabit-ml.hf.space/analyze" -ContentType "application/json" -Body '{"text":"hi"}'
+      Invoke-WebRequest -Method Post -Uri "<Service URL>/analyze" -ContentType "application/json" -Body '{"text":"hi"}'
       ```
 - [ ] The database refuses strangers (from SUPABASE.md step 6b): returns nothing.
 - [ ] Add the live link to the repo's **About** section and the top of the README.
@@ -107,7 +142,7 @@ That's enough for a portfolio: recruiters use the demo. If you want real users t
 |---|---|
 | Someone reads other users' journals through Supabase's public API | Row Level Security (tested in CI) |
 | A signed-in user reads or changes someone else's data through the app | Every API route filters by the signed-in user's id |
-| Someone uses the ML service for free | `ML_API_KEY` on every route except `/health` (tested) |
+| Someone uses the ML service on your bill | `ML_API_KEY` on every route except `/health` (tested); max 1 instance; budget alert |
 | Someone floods the app with entries | 5 entries a minute and 50 a day per account; 30 habits max |
 | Demo visitors change the shared demo | The demo is read-only (403 on every write) |
-| The ML service is asleep when someone writes about a crisis | The same crisis check runs in the web app; CI keeps both pattern lists identical |
+| The ML service is starting up when someone writes about a crisis | The same crisis check runs in the web app; CI keeps both pattern lists identical |

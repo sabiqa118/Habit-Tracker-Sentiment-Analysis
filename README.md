@@ -24,7 +24,7 @@ didn't, and says so honestly when a pattern could just be chance.
 - **Security tested, not just configured.** Magic-link sign-in with Supabase Auth and Row Level
   Security, with a CI test proving two users can't read or change each other's data (and that the
   test fails without the policies). The ML service needs an API key; entries are rate-limited.
-- **Built for real conditions.** The free ML host sleeps when idle: entries still save, the crisis
+- **Built for real conditions.** The ML service scales to zero when idle: entries still save, the crisis
   check still runs in the web app, and missed entries are analyzed later. The demo data keeps
   itself current.
 - **Careful with sensitive writing.** Entries that sound like a crisis get helpline resources,
@@ -32,7 +32,7 @@ didn't, and says so honestly when a pattern could just be chance.
 
 **Stack:** Next.js 15, React 19, TypeScript, FastAPI, Hugging Face Transformers (RoBERTa,
 DistilRoBERTa), VADER, NumPy, PostgreSQL, Supabase (Auth + RLS), Docker, GitHub Actions.
-Deployed on Vercel, Hugging Face Spaces and Supabase.
+Deployed on Vercel, Google Cloud Run and Supabase.
 
 ## How it works
 
@@ -135,7 +135,7 @@ moodhabit/
 └── docs/
     ├── PLAN.md                 # 6-week build plan
     ├── SUPABASE.md             # setting up sign-in and the hosted database
-    └── DEPLOY.md               # Vercel + Hugging Face Spaces + Supabase
+    └── DEPLOY.md               # Vercel + Google Cloud Run + Supabase
 ```
 
 </details>
@@ -240,15 +240,15 @@ wouldn't be.
 
 ## Deployment
 
-Next.js on Vercel, the ML service as a Docker Space on Hugging Face, Postgres and Auth on
-Supabase. Step-by-step in [docs/DEPLOY.md](docs/DEPLOY.md), including a table of which
+Next.js on Vercel, the ML service as a container on Google Cloud Run (scales to zero, capped at
+one instance), Postgres and Auth on Supabase. Step-by-step in [docs/DEPLOY.md](docs/DEPLOY.md), including a table of which
 protection covers which risk.
 
 ## Limitations
 
 - Insights are correlations in one person's data, not cause and effect. The UI says so.
 - Built-in Supabase email only reaches your own team, about 2 emails an hour. Real users need custom SMTP (week 5).
-- The free ML host sleeps after a few idle days; the first entry after that is analyzed on a later visit.
+- The ML service scales to zero; the first request after a quiet spell waits up to a minute while the models load.
 - The safety check is keyword-based. It errs on the side of showing resources and is not a
   substitute for professional help.
 
