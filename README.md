@@ -8,7 +8,7 @@ Write a few lines a day and tick off your habits. A transformer model reads how 
 entry feels, and the app compares your mood on days you kept a habit with days you
 didn't, and says so honestly when a pattern could just be chance.
 
-**[Live demo](https://YOUR-APP.vercel.app)**: click *Look around the demo first* to browse 30 days of sample data without signing up.
+**Live demo: [habit-tracker-sentiment-analysis.vercel.app](https://habit-tracker-sentiment-analysis.vercel.app)**. Click *Look around the demo first* to browse 30 days of sample data without signing up. The first analysis after a quiet spell can take up to a minute while the model service starts.
 
 ![Writing an entry, ticking a habit, and the 30-day ledger updating](docs/images/demo.gif)
 
@@ -240,8 +240,14 @@ wouldn't be.
 
 ## Deployment
 
-Next.js on Vercel, the ML service as a container on Google Cloud Run (scales to zero, capped at
-one instance), Postgres and Auth on Supabase. Step-by-step in [docs/DEPLOY.md](docs/DEPLOY.md), including a table of which
+Live at [habit-tracker-sentiment-analysis.vercel.app](https://habit-tracker-sentiment-analysis.vercel.app). Next.js on Vercel, the ML service as a container
+on Google Cloud Run in Belgium (scales to zero, capped at one instance), Postgres and Auth on
+Supabase in Frankfurt.
+
+I first planned Hugging Face Spaces for the model service, but Docker Spaces became a paid feature
+in July 2026, and the two models need about 1.5 GB of memory, more than most free hosts offer.
+Cloud Run runs the same Docker image, only costs while it's handling requests, and stays within its
+free monthly allowance for a demo; a budget alert and a one-instance cap guard against surprises. Step-by-step in [docs/DEPLOY.md](docs/DEPLOY.md), including a table of which
 protection covers which risk.
 
 ## Limitations
@@ -264,5 +270,4 @@ protection covers which risk.
 ## Author
 
 Built by Syeda Sabiqa Zehra, AI student at Deggendorf Institute of Technology.
-[LinkedIn](https://www.linkedin.com/in/YOUR-HANDLE) | [GitHub](https://github.com/sabiqa118)
-
+[LinkedIn](https://www.linkedin.com/in/syeda-sabiqa-zehra) | [GitHub](https://github.com/sabiqa118)
