@@ -62,15 +62,7 @@ jobs:
         run: npm ci && npm audit --omit=dev --audit-level=high
       - uses: actions/setup-python@v7
         with: { python-version: "3.11" }
-      - name: pip-audit (fail on any vulnerability not explicitly accepted below)
-        # Accepted, see SECURITY.md: all six transformers advisories need loading an untrusted model
-        # or code paths the service never runs (Trainer, save_pretrained, X-CLIP conversion,
-        # LightGlue, custom_generate). Models are pinned to reviewed commits, loaded with
-        # trust_remote_code=False, and the container is offline at runtime. Remove these once
-        # Dependabot's transformers 5.x upgrade is merged.
+      - name: pip-audit (fail on any known vulnerability)
         run: |
           pip install pip-audit
-          pip-audit -r ml/requirements.txt --progress-spinner off \
-            --ignore-vuln PYSEC-2025-217 --ignore-vuln PYSEC-2026-2288 --ignore-vuln PYSEC-2026-2289 \
-            --ignore-vuln PYSEC-2026-2290 --ignore-vuln PYSEC-2026-3929 --ignore-vuln PYSEC-2026-4174
-
+          pip-audit -r ml/requirements.txt --progress-spinner off

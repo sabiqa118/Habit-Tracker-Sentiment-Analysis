@@ -59,17 +59,18 @@ Vercel stores nothing; it runs the web app and passes requests through.
 | Clickjacking | `X-Frame-Options: DENY`, `frame-ancestors 'none'` | Headers checked |
 | CSRF | SameSite=Lax cookies; all changes are POST; `form-action 'self'` | |
 | Abuse / flooding | 5 entries/minute and 50/day per user, 30 habits max; counted in the database so it works across serverless instances | Tested: 6th fast save returns 429 |
-| Vulnerable dependencies | Dependabot weekly (grouped); CI fails on high npm advisories and on any new Python advisory; torch/transformers updates must pass a real-model test with an accuracy gate (`ml-models.yml`) | `npm audit`: 0. `pip-audit`: see below |
+| Vulnerable dependencies | Dependabot weekly (grouped); CI fails on high npm advisories and on any Python advisory; torch/transformers updates must pass a real-model test with an accuracy gate (`ml-models.yml`) | `npm audit`: 0, `pip-audit`: 0 |
 
 Other headers: HSTS, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`,
 `Cross-Origin-Opener-Policy`, and no `X-Powered-By`.
 
-**Accepted risk: transformers 4.57.6.** Six advisories (PYSEC-2025-217, PYSEC-2026-2288, -2289,
--2290, -3929, -4174) all need loading an attacker-controlled model or code paths the service never
-runs (Trainer, `save_pretrained`, X-CLIP conversion, LightGlue, `custom_generate`). Mitigations:
-both models are **pinned to reviewed commits**, loaded with `trust_remote_code=False`, baked into
-the image at build time, and the container runs with `HF_HUB_OFFLINE=1`, so nothing can be
-downloaded at runtime. The 5.x upgrade comes through Dependabot; it's merged only once the real-model workflow passes (models load, sensible labels, RoBERTa accuracy ≥ 0.75), then redeployed and checked via `/health`.
+**Model supply chain.** Both models are **pinned to reviewed commits**, loaded with
+`trust_remote_code=False`, baked into the image at build time, and the container runs with
+`HF_HUB_OFFLINE=1`, so nothing can be downloaded at runtime. Library upgrades must pass a
+real-model test with an accuracy gate before merging (`ml-models.yml`). The six transformers 4.x
+advisories (PYSEC-2025-217, PYSEC-2026-2288, -2289, -2290, -3929, -4174) were resolved on
+Dec 6, 2026 by upgrading to transformers 5.25 and torch 2.15 through that process; `pip-audit`
+now reports no known vulnerabilities and CI fails on any new one.
 
 **Not done yet:** an automated scan with a tool like OWASP ZAP, and a nonce-based CSP that drops
 `'unsafe-inline'` for scripts.
