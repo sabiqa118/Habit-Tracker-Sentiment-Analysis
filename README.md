@@ -282,5 +282,4 @@ protection covers which risk.
 ## Author
 
 Built by Syeda Sabiqa Zehra, AI student at Deggendorf Institute of Technology.
-[LinkedIn](https://www.linkedin.com/in/YOUR-HANDLE) | [GitHub](https://github.com/sabiqa118)
-
+[LinkedIn](https://www.linkedin.com/in/syeda-sabiqa-zehra) | [GitHub](https://github.com/sabiqa118)
