@@ -3,5 +3,5 @@ uvicorn[standard]>=0.30,<1
 pydantic>=2.7,<3
 vaderSentiment==3.3.2
 numpy>=1.26,<3
-transformers>=4.44,<5
+transformers>=5.25.1,<6
 torch>=2.3,<3
