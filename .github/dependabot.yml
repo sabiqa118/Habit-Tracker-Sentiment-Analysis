@@ -1,22 +1,56 @@
-# Weekly pull requests for outdated or vulnerable dependencies. CI runs on each one.
+# Weekly dependency updates, grouped so there are a few pull requests a week, not one per package.
+# CI runs on each. Updates that touch the ML runtime (torch, transformers) come separately, because
+# .github/workflows/ml-models.yml then tests them with the real models before you merge.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /web
     schedule: { interval: weekly }
+    open-pull-requests-limit: 5
     groups:
-      minor-and-patch: { update-types: [minor, patch] }
+      web-dependencies:
+        patterns: ["*"]
+    ignore:
+      # Types must match the Node.js version the app runs on (22), not the newest Node
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # postgres 4 changed transaction types (tx.array); stay on 3 until lib/demo.ts is migrated
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
+
   - package-ecosystem: pip
     directory: /ml
     schedule: { interval: weekly }
+    open-pull-requests-limit: 5
     groups:
-      minor-and-patch: { update-types: [minor, patch] }
+      ml-runtime:
+        patterns: ["torch", "transformers"]
+      python-dependencies:
+        patterns: ["*"]
+        exclude-patterns: ["torch", "transformers"]
+    ignore:
+      # numpy 2.5+ needs Python 3.12; the service runs Python 3.11 (ml/Dockerfile, CI)
+      - dependency-name: "numpy"
+        versions: [">=2.5"]
+
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
+    groups:
+      github-actions:
+        patterns: ["*"]
+
   - package-ecosystem: docker
     directory: /ml
     schedule: { interval: weekly }
+    ignore:
+      # A Python upgrade (3.11 -> 3.12) is a deliberate change, not a weekly bump
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
   - package-ecosystem: docker
     directory: /web
     schedule: { interval: weekly }
+    ignore:
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]

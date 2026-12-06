@@ -50,7 +50,7 @@ def md_table(header: list[str], rows: list[list[str]], align_right_from: int = 1
     return "\n".join(lines)
 
 
-def main(path: str) -> None:
+def main(path: str, min_accuracy: float | None = None) -> None:
     rows = list(csv.DictReader(open(path, encoding="utf-8-sig"), skipinitialspace=True))
     # Clean up stray spaces/capitals and refuse typos, so a bad row can't silently count as wrong
     for n, r in enumerate(rows, start=2):  # line 1 is the header
@@ -119,6 +119,21 @@ def main(path: str) -> None:
     RESULTS.write_text("\n".join(out) + "\n", encoding="utf-8")
     print(f"\nWrote {RESULTS}")
 
+    # Regression gate for CI: a library or model change must not make the transformer worse.
+    if min_accuracy is not None:
+        if "RoBERTa" not in systems:
+            sys.exit("FAIL: transformer models did not load (the service fell back to VADER)")
+        acc = accuracy(gold, systems["RoBERTa"])
+        if acc < min_accuracy:
+            sys.exit(f"FAIL: RoBERTa accuracy {acc:.3f} is below the required {min_accuracy:.3f}")
+        print(f"OK: RoBERTa accuracy {acc:.3f} >= {min_accuracy:.3f}")
+
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else str(Path(__file__).parent / "journal_labeled.csv"))
+    import argparse
+
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("csv", nargs="?", default=str(Path(__file__).parent / "journal_labeled.csv"))
+    ap.add_argument("--min-accuracy", type=float, help="fail unless the transformer reaches this accuracy")
+    args = ap.parse_args()
+    main(args.csv, args.min_accuracy)

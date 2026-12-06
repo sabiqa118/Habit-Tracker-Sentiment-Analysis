@@ -1,0 +1,49 @@
+name: ML models
+
+# Tests the ML service with the REAL models (RoBERTa + DistilRoBERTa), not the light CI setup.
+# Runs whenever the ML dependencies or model code change, e.g. on Dependabot's torch/transformers
+# pull requests: a green run means the models still load, give sensible labels, and RoBERTa is
+# still at least as accurate as required on the hand-labeled journal entries.
+
+on:
+  push:
+    branches: [main]
+    paths: ["ml/requirements.txt", "ml/app/models.py", "ml/scripts/**", "ml/Dockerfile", ".github/workflows/ml-models.yml"]
+  pull_request:
+    paths: ["ml/requirements.txt", "ml/app/models.py", "ml/scripts/**", "ml/Dockerfile", ".github/workflows/ml-models.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  real-models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults: { run: { working-directory: ml } }
+    env:
+      HF_HOME: ${{ github.workspace }}/.hf-cache
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+
+      - name: Install production requirements (CPU PyTorch, same as the Docker image)
+        run: pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt
+
+      - name: Cache the pinned models
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.hf-cache
+          key: hf-models-${{ hashFiles('ml/app/models.py') }}
+
+      - name: Download the pinned models
+        run: python scripts/download_models.py
+
+      - name: Smoke test (models load, obvious sentences get obvious labels)
+        run: python scripts/check_models.py
+        env: { HF_HUB_OFFLINE: "1" }
+
+      - name: Accuracy gate on the labeled journal entries
+        run: USE_TRANSFORMERS=1 python eval/evaluate.py --min-accuracy 0.75
+        env: { HF_HUB_OFFLINE: "1" }
