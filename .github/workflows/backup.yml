@@ -38,7 +38,8 @@ jobs:
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
           PG_DUMP: /usr/lib/postgresql/17/bin/pg_dump
           PSQL: /usr/lib/postgresql/17/bin/psql
-        run: ops/backup.sh backups
+        # "bash" explicitly: Windows commits lose the executable flag on scripts
+        run: bash ops/backup.sh backups
 
       - uses: actions/upload-artifact@v7
         with:
