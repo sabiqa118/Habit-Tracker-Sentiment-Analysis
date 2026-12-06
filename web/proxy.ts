@@ -4,7 +4,7 @@ import { NextResponse, type NextRequest } from "next/server";
 // Refreshes the Supabase session on every request and writes the new cookies to the
 // response. Without this, an expired access token can't be refreshed from a server
 // component, and the user gets logged out after an hour.
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const url = process.env.SUPABASE_URL;
   const anonKey = process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY;
   if (!url || !anonKey) return NextResponse.next(); // local mode: no auth
@@ -25,7 +25,7 @@ export async function middleware(request: NextRequest) {
   return response;
 }
 
+// Next.js 16 "proxy" (formerly middleware) always runs on Node.js, so env vars are read at request time.
 export const config = {
-  runtime: "nodejs", // read env vars at request time, same as the rest of the app
   matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|svg|ico|woff2?)$).*)"],
 };

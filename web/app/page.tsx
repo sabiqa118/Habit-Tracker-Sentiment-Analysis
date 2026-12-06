@@ -8,7 +8,10 @@ export const dynamic = "force-dynamic";
 export default async function Home() {
   const viewer = await getViewer();
   if (!viewer) redirect("/login");
-  if (viewer.mode === "demo") await refreshDemoDates(viewer.userId);
+  if (viewer.mode === "demo") {
+    // Keeping the demo dates fresh is nice to have; never let it take the page down.
+    await refreshDemoDates(viewer.userId).catch((err) => console.error("refreshDemoDates failed:", err));
+  }
   return (
     <main className="app">
       <Dashboard viewer={{ mode: viewer.mode, email: viewer.email, canWrite: viewer.canWrite }} />

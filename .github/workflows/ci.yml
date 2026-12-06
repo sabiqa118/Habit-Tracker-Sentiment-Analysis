@@ -50,3 +50,27 @@ jobs:
           for f in db/supabase/test/auth_stub.sql db/supabase/001_auth.sql db/supabase/test/rls_test.sql; do
             psql -h localhost -U moodhabit -d moodhabit -v ON_ERROR_STOP=1 -q -f "$f"
           done
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - name: npm audit (production dependencies, fail on high or critical)
+        working-directory: web
+        run: npm ci && npm audit --omit=dev --audit-level=high
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - name: pip-audit (fail on any vulnerability not explicitly accepted below)
+        # Accepted, see SECURITY.md: all six transformers advisories need loading an untrusted model
+        # or code paths the service never runs (Trainer, save_pretrained, X-CLIP conversion,
+        # LightGlue, custom_generate). Models are pinned to reviewed commits, loaded with
+        # trust_remote_code=False, and the container is offline at runtime. Remove these once
+        # Dependabot's transformers 5.x upgrade is merged.
+        run: |
+          pip install pip-audit
+          pip-audit -r ml/requirements.txt --progress-spinner off \
+            --ignore-vuln PYSEC-2025-217 --ignore-vuln PYSEC-2026-2288 --ignore-vuln PYSEC-2026-2289 \
+            --ignore-vuln PYSEC-2026-2290 --ignore-vuln PYSEC-2026-3929 --ignore-vuln PYSEC-2026-4174
+

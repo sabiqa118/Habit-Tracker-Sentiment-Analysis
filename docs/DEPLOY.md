@@ -146,3 +146,39 @@ That's enough for a portfolio: recruiters use the demo. If you want real users t
 | Someone floods the app with entries | 5 entries a minute and 50 a day per account; 30 habits max |
 | Demo visitors change the shared demo | The demo is read-only (403 on every write) |
 | The ML service is starting up when someone writes about a crisis | The same crisis check runs in the web app; CI keeps both pattern lists identical |
+
+## 7. Security and operations hardening
+
+Do these once; [SECURITY.md](../SECURITY.md) explains what each one protects.
+
+**a) Supabase: refuse unencrypted database connections.** Project Settings → Database →
+SSL Configuration → turn on **Enforce SSL on incoming connections**. The database restarts for a
+few seconds. The app already connects with TLS, so nothing else changes.
+*Optional, stronger:* download the **SSL certificate** from the same section and add its contents
+as `DATABASE_CA_CERT` in Vercel. The server's identity is then verified too. If the app can't
+connect afterwards, remove the variable again (it stays encrypted either way).
+
+**b) Supabase: create the insights cache table.** SQL Editor → run `db/init/003_insights_cache.sql`.
+
+**c) GitHub: secrets for the nightly backup.** Repo → Settings → Secrets and variables → Actions →
+**New repository secret**:
+- `BACKUP_DATABASE_URL`: Supabase **Connect** → **Session pooler** string (port **5432**, not 6543),
+  with your password, and `?sslmode=require` added at the end.
+- `BACKUP_PASSPHRASE`: a long random passphrase. **Save it in your password manager**: without it
+  the backups can't be opened.
+
+Then Actions → **Nightly backup** → **Run workflow** once to check it works.
+
+**d) GitHub: variables for the uptime check.** Same page → **Variables** tab → New variable:
+- `SITE_URL` = your Vercel address, e.g. `https://habit-tracker-sentiment-analysis.vercel.app`
+- `ML_URL` = your Cloud Run service URL
+
+Then Actions → **Uptime check** → **Run workflow** once.
+
+**e) Cloud Run: redeploy the ML service** so it uses the pinned model versions and offline mode:
+Cloud Shell → `cd Habit-Tracker-Sentiment-Analysis && git pull` → run the same `gcloud run deploy`
+command as in section 2.
+
+> GitHub pauses scheduled workflows in public repositories after 60 days without any commits.
+> If that happens, GitHub emails you; one click in the Actions tab turns them back on.
+

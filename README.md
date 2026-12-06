@@ -8,7 +8,7 @@ Write a few lines a day and tick off your habits. A transformer model reads how 
 entry feels, and the app compares your mood on days you kept a habit with days you
 didn't, and says so honestly when a pattern could just be chance.
 
-**[Live demo](https://YOUR-APP.vercel.app)**: click *Look around the demo first* to browse 30 days of sample data without signing up.
+**Live demo: [habit-tracker-sentiment-analysis.vercel.app](https://habit-tracker-sentiment-analysis.vercel.app)**. Click *Look around the demo first* to browse 30 days of sample data without signing up. The first analysis after a quiet spell can take up to a minute while the model service starts.
 
 ![Writing an entry, ticking a habit, and the 30-day ledger updating](docs/images/demo.gif)
 
@@ -27,10 +27,14 @@ didn't, and says so honestly when a pattern could just be chance.
 - **Built for real conditions.** The ML service scales to zero when idle: entries still save, the crisis
   check still runs in the web app, and missed entries are analyzed later. The demo data keeps
   itself current.
+- **Security and operations, documented honestly.** TLS to the database, security headers,
+  XSS and SQL-injection tests, pinned models, nightly encrypted backups with a tested restore,
+  uptime alerts, and a load test. What's done and what isn't: [SECURITY.md](SECURITY.md),
+  [load test](docs/LOADTEST.md).
 - **Careful with sensitive writing.** Entries that sound like a crisis get helpline resources,
   never an AI-generated reply.
 
-**Stack:** Next.js 15, React 19, TypeScript, FastAPI, Hugging Face Transformers (RoBERTa,
+**Stack:** Next.js 16, React 19, TypeScript, FastAPI, Hugging Face Transformers (RoBERTa,
 DistilRoBERTa), VADER, NumPy, PostgreSQL, Supabase (Auth + RLS), Docker, GitHub Actions.
 Deployed on Vercel, Google Cloud Run and Supabase.
 
@@ -85,9 +89,13 @@ The check is deliberately simple and high-recall (`ml/app/safety.py`).
 moodhabit/
 ├── docker-compose.yml          # db + ml + web, one command
 ├── .env.example                # optional overrides; Supabase/Spaces URLs for prod
-├── .github/workflows/ci.yml    # pytest, eval, typecheck, build, schema load
+├── .github/
+│   ├── workflows/ci.yml        # tests, eval, build, RLS test, dependency audit
+│   ├── workflows/backup.yml    # nightly encrypted database backup
+│   ├── workflows/uptime.yml    # hourly health check with email alerts
+│   └── dependabot.yml          # weekly dependency updates
 │
-├── web/                        # Next.js 15 (App Router, TypeScript)
+├── web/                        # Next.js 16 (App Router, TypeScript)
 │   ├── app/
 │   │   ├── page.tsx            # dashboard (redirects to /login when signed out)
 │   │   ├── login/page.tsx      # magic-link sign-in + "Try the demo"
@@ -100,7 +108,7 @@ moodhabit/
 │   │       ├── habits/[id]/toggle/route.ts # check/uncheck today
 │   │       └── insights/route.ts           # habit vs mood comparison + 30-day trend
 │   ├── components/Dashboard.tsx  # journal, habits, 30-day ledger, entries, support card
-│   ├── middleware.ts           # refreshes the Supabase session on each request
+│   ├── proxy.ts                # refreshes the Supabase session on each request (Next.js 16)
 │   ├── lib/
 │   │   ├── auth.ts             # who is asking: signed-in user, read-only demo, or local mode
 │   │   ├── supabase.ts         # server-side Supabase client
@@ -127,12 +135,16 @@ moodhabit/
 ├── db/
 │   ├── init/
 │   │   ├── 001_schema.sql      # habits, habit_logs, journal_entries
-│   │   └── 002_seed.sql        # 30 days of demo data with a built-in pattern
+│   │   ├── 002_seed.sql        # 30 days of demo data with a built-in pattern
+│   │   └── 003_insights_cache.sql  # per-user cache for the statistics
 │   └── supabase/
 │       ├── 001_auth.sql        # Row Level Security + account-deletion cleanup
 │       └── test/               # auth stub + isolation test run in CI
 │
+├── ops/                        # backup.sh, restore.sh, loadtest.sh
+├── SECURITY.md                 # security and operations Q&A
 └── docs/
+    ├── LOADTEST.md             # load test results
     ├── PLAN.md                 # 6-week build plan
     ├── SUPABASE.md             # setting up sign-in and the hosted database
     └── DEPLOY.md               # Vercel + Google Cloud Run + Supabase
@@ -240,8 +252,14 @@ wouldn't be.
 
 ## Deployment
 
-Next.js on Vercel, the ML service as a container on Google Cloud Run (scales to zero, capped at
-one instance), Postgres and Auth on Supabase. Step-by-step in [docs/DEPLOY.md](docs/DEPLOY.md), including a table of which
+Live at [habit-tracker-sentiment-analysis.vercel.app](https://habit-tracker-sentiment-analysis.vercel.app). Next.js on Vercel, the ML service as a container
+on Google Cloud Run in Belgium (scales to zero, capped at one instance), Postgres and Auth on
+Supabase in Frankfurt.
+
+I first planned Hugging Face Spaces for the model service, but Docker Spaces became a paid feature
+in July 2026, and the two models need about 1.5 GB of memory, more than most free hosts offer.
+Cloud Run runs the same Docker image, only costs while it's handling requests, and stays within its
+free monthly allowance for a demo; a budget alert and a one-instance cap guard against surprises. Step-by-step in [docs/DEPLOY.md](docs/DEPLOY.md), including a table of which
 protection covers which risk.
 
 ## Limitations

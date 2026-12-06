@@ -16,6 +16,15 @@ log = logging.getLogger(__name__)
 
 SENTIMENT_MODEL = "cardiffnlp/twitter-roberta-base-sentiment-latest"
 EMOTION_MODEL = "j-hartmann/emotion-english-distilroberta-base"
+# Pinned to exact commits: the service can only ever load these reviewed versions, even if the
+# repos on the Hub change. Loading untrusted or changed model files is how most transformers
+# vulnerabilities are exploited.
+SENTIMENT_REVISION = "3216a57f2a0d9c45a2e6c20157c20c49fb4bf9c7"
+EMOTION_REVISION = "0e1cd914e3d46199ed785853e12b57304e04178b"
+MODELS = [
+    ("sentiment-analysis", SENTIMENT_MODEL, SENTIMENT_REVISION),
+    ("text-classification", EMOTION_MODEL, EMOTION_REVISION),
+]
 
 
 @dataclass
@@ -50,8 +59,13 @@ class Analyzer:
         try:
             from transformers import pipeline
 
-            self.sentiment_pipe = pipeline("sentiment-analysis", model=SENTIMENT_MODEL)
-            self.emotion_pipe = pipeline("text-classification", model=EMOTION_MODEL)
+            # Never run code that ships inside a model repo
+            self.sentiment_pipe = pipeline(
+                "sentiment-analysis", model=SENTIMENT_MODEL, revision=SENTIMENT_REVISION, trust_remote_code=False
+            )
+            self.emotion_pipe = pipeline(
+                "text-classification", model=EMOTION_MODEL, revision=EMOTION_REVISION, trust_remote_code=False
+            )
             log.info("Loaded transformer models")
         except Exception:  # noqa: BLE001 - any load failure falls back to VADER
             log.exception("Could not load transformer models, falling back to VADER")

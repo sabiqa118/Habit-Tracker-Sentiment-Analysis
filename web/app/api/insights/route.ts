@@ -49,10 +49,17 @@ export async function GET() {
     emotions: emotionsByDay.get(d.day) ?? {},
   }));
 
-  const fromMl = await computeInsights(
-    statsDays,
-    habits.map((h) => ({ id: h.id, name: h.name, logged: h.logged as string[] }))
-  );
+  // The statistics only change when this user's data changes, so reuse the last result when the
+  // fingerprint matches. Saves an ML call (thousands of bootstrap resamples) on most page loads.
+  const fingerprint = await dataFingerprint(uid);
+  let fromMl = await readCache(uid, fingerprint);
+  if (!fromMl) {
+    fromMl = await computeInsights(
+      statsDays,
+      habits.map((h) => ({ id: h.id, name: h.name, logged: h.logged as string[] }))
+    );
+    if (fromMl) await writeCache(uid, fingerprint, fromMl);
+  }
 
   // If the ML service is down, fall back to plain differences without ranges.
   const insights: Insight[] =
@@ -103,4 +110,44 @@ function plainComparison(withVals: number[], withoutVals: number[]): Comparison 
     n_without: withoutVals.length,
     confident: null,
   };
+}
+
+async function dataFingerprint(uid: string): Promise<string> {
+  const [f] = await sql`
+    select concat_ws('|',
+      (select count(*) || ':' || coalesce(max(created_at)::text, '') || ':' || count(sentiment_score)
+         from journal_entries where user_id = ${uid}),
+      (select count(*) || ':' || coalesce(max(l.day)::text, '') || ':' || coalesce(min(l.day)::text, '')
+         from habit_logs l join habits h on h.id = l.habit_id where h.user_id = ${uid}),
+      (select count(*) || ':' || coalesce(string_agg(id::text || name, ',' order by id), '')
+         from habits where user_id = ${uid})
+    ) as fp
+  `;
+  return f.fp as string;
+}
+
+// Cache failures (e.g. the table hasn't been created yet) must never break the page.
+async function readCache(uid: string, fingerprint: string): Promise<Insight[] | null> {
+  try {
+    const [row] = await sql`
+      select payload from insights_cache where user_id = ${uid} and fingerprint = ${fingerprint}
+    `;
+    return row ? (row.payload as Insight[]) : null;
+  } catch (err) {
+    console.error("insights cache read failed:", err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
+async function writeCache(uid: string, fingerprint: string, payload: Insight[]): Promise<void> {
+  try {
+    await sql`
+      insert into insights_cache (user_id, fingerprint, payload, computed_at)
+      values (${uid}, ${fingerprint}, ${sql.json(payload as never)}, now())
+      on conflict (user_id) do update
+        set fingerprint = excluded.fingerprint, payload = excluded.payload, computed_at = now()
+    `;
+  } catch (err) {
+    console.error("insights cache write failed:", err instanceof Error ? err.message : err);
+  }
 }

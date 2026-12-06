@@ -15,6 +15,8 @@ insert into habit_logs (habit_id, day) values
 insert into journal_entries (user_id, body) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'Alice private entry'),
   ('bbbbbbbb-0000-0000-0000-000000000002', 'Bob private entry');
+insert into insights_cache (user_id, fingerprint, payload) values
+  ('bbbbbbbb-0000-0000-0000-000000000002', 'fp', '[{"name": "Bob swim"}]');
 
 -- Alice signed in
 begin;
@@ -27,6 +29,7 @@ do $$ begin
   assert (select count(*) from journal_entries) = 1, 'Alice should see exactly her 1 entry';
   assert (select body from journal_entries) = 'Alice private entry', 'Alice sees the wrong entry';
   assert not exists (select 1 from journal_entries where user_id <> auth.uid()), 'Alice can see other users'' entries';
+  assert (select count(*) from insights_cache) = 0, 'Alice can read the server-only insights cache';
 end $$;
 
 do $$ begin
@@ -71,6 +74,7 @@ do $$ begin
   assert (select count(*) from habits) = 0, 'anon can read habits';
   assert (select count(*) from habit_logs) = 0, 'anon can read habit logs';
   assert (select count(*) from journal_entries) = 0, 'anon can read journal entries';
+  assert (select count(*) from insights_cache) = 0, 'anon can read the insights cache';
   begin
     insert into journal_entries (user_id, body) values ('aaaaaaaa-0000-0000-0000-000000000001', 'anon write');
     raise exception 'FAIL: anon inserted an entry';

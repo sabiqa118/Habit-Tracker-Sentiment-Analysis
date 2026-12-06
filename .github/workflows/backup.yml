@@ -1,0 +1,48 @@
+name: Nightly backup
+
+# Encrypted pg_dump of the Supabase database every night, kept as a workflow artifact for 30 days.
+# Also counts as database activity, so the free Supabase project isn't paused for inactivity.
+# GitHub emails you if a scheduled run fails.
+#
+# Secrets (Settings > Secrets and variables > Actions):
+#   BACKUP_DATABASE_URL  Supabase SESSION pooler string (port 5432), ending in ?sslmode=require
+#   BACKUP_PASSPHRASE    long random passphrase; keep a copy in your password manager
+# The repo is public, so artifacts can be downloaded by others: that's why every backup is encrypted.
+
+on:
+  schedule:
+    - cron: "23 1 * * *" # 01:23 UTC daily
+  workflow_dispatch: # "Run workflow" button for a manual backup
+
+permissions:
+  contents: read
+
+concurrency: backup
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: PostgreSQL 17 client (must be at least the server's version)
+        run: |
+          sudo apt-get install -y -qq postgresql-common > /dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y > /dev/null
+          sudo apt-get install -y -qq postgresql-client-17 > /dev/null
+
+      - name: Encrypted backup
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          PG_DUMP: /usr/lib/postgresql/17/bin/pg_dump
+          PSQL: /usr/lib/postgresql/17/bin/psql
+        run: ops/backup.sh backups
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: moodhabit-backup-${{ github.run_number }}
+          path: backups/*.tar.gpg
+          retention-days: 30
+          if-no-files-found: error

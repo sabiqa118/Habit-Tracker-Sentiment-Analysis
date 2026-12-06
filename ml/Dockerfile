@@ -14,6 +14,8 @@ COPY . .
 
 ARG PRELOAD_MODELS=1
 RUN if [ "$PRELOAD_MODELS" = "1" ]; then python scripts/download_models.py; fi
+# With the models baked in, forbid any download at runtime (no surprise code or weights)
+ENV HF_HUB_OFFLINE=${PRELOAD_MODELS}
 # Let a non-root container user read and lock the model cache too
 RUN mkdir -p /models && chmod -R a+rwX /models
 

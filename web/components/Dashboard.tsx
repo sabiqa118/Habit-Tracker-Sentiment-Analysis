@@ -68,7 +68,7 @@ export default function Dashboard({ viewer }: { viewer: ViewerInfo }) {
       setRanges(i.ranges);
       setError(null);
     } catch {
-      setError("Can't reach the server. Check that the database container is running, then reload.");
+      setError("Your journal couldn't be loaded just now. Reload the page in a moment; if it keeps happening, the server can't reach the database.");
     } finally {
       setLoaded(true);
     }
