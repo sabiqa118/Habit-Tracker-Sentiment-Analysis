@@ -24,15 +24,15 @@ jobs:
     env:
       HF_HOME: ${{ github.workspace }}/.hf-cache
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: { python-version: "3.11" }
 
       - name: Install production requirements (CPU PyTorch, same as the Docker image)
         run: pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt
 
       - name: Cache the pinned models
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ github.workspace }}/.hf-cache
           key: hf-models-${{ hashFiles('ml/app/models.py') }}
